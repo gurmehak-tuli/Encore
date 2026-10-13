@@ -2,9 +2,23 @@
 
 A free and open source AI agent app. Assign tasks to AI teammates using any model you want, whether that's a paid API key or a free local model.
 
+## Build and Run Instructions
+
+On first pull, run the following command:
+
+```sh
+npm install
+```
+
+Then run with:
+
+```sh
+npm start
+```
+
 ## Project Structure
 
-```
+```sh
 encore/
 ├── backend/     # API routes, database, model integration, API key encryption
 ├── frontend/    # Task prompt, task list, teammates, and model settings pages

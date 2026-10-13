@@ -1,0 +1,24 @@
+{
+  "name": "encore",
+  "version": "1.0.0",
+  "description": "A free and open source AI agent app. Assign tasks to AI teammates using any model you want, whether that's a paid API key or a free local model.",
+  "homepage": "https://github.com/gurmehak-tuli/Encore#readme",
+  "bugs": {
+    "url": "https://github.com/gurmehak-tuli/Encore/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://AHidalgo342@github.com/gurmehak-tuli/Encore.git"
+  },
+  "license": "MIT",
+  "type": "commonjs",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "devDependencies": {
+    "electron": "^44.7.0",
+    "typescript": "^7.0.2"
+  }
+}
