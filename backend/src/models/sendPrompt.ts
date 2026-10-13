@@ -1,0 +1,68 @@
+// Sends a prompt to any OpenAI-compatible chat completions API
+// (OpenAI, OpenRouter, Ollama, LM Studio) and returns the reply text.
+
+export type ModelSettings = {
+  baseUrl: string;
+  apiKey?: string; // optional: local models don't need one
+  model: string;
+};
+
+// Local models on a laptop can take over a minute to reply.
+const DEFAULT_TIMEOUT_MS = 120_000;
+
+export async function sendPrompt(
+  settings: ModelSettings,
+  prompt: string,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+): Promise<string> {
+  const url = settings.baseUrl.replace(/\/+$/, "") + "/chat/completions";
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (settings.apiKey) headers.Authorization = `Bearer ${settings.apiKey}`;
+
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        model: settings.model,
+        messages: [{ role: "user", content: prompt }],
+      }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch (err) {
+    if (err instanceof Error && err.name === "TimeoutError") {
+      throw new Error(`Model did not respond within ${timeoutMs / 1000}s (${url})`);
+    }
+    throw new Error(`Could not connect to ${url}. Check the base URL and that the server is running.`);
+  }
+
+  if (!res.ok) {
+    const detail = await errorDetail(res);
+    if (res.status === 401 || res.status === 403) {
+      throw new Error(`API key was rejected (${res.status}): ${detail}`);
+    }
+    if (res.status === 404) {
+      throw new Error(`Not found (404). Check the base URL and model name "${settings.model}": ${detail}`);
+    }
+    throw new Error(`Model request failed (${res.status}): ${detail}`);
+  }
+
+  const data = await res.json().catch(() => null);
+  const text = data?.choices?.[0]?.message?.content;
+  if (typeof text !== "string") {
+    throw new Error(`Unexpected response from ${url}: no message content`);
+  }
+  return text;
+}
+
+// Providers put the useful message in different places; fall back to raw text.
+async function errorDetail(res: Response): Promise<string> {
+  const body = await res.text().catch(() => "");
+  try {
+    const json = JSON.parse(body);
+    return json?.error?.message ?? json?.error ?? json?.message ?? body;
+  } catch {
+    return body || res.statusText;
+  }
+}
