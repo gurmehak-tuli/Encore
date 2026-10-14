@@ -2,7 +2,7 @@
 // It is not fully implemented yet, as the database is still being set up.
 
 import { useSyncExternalStore } from "react";
-import type { Teammate, Provider } from "./types";
+import type { Teammates, Provider } from "./types";
 
 // --------provider management functions--------
 export interface ProviderInput {
@@ -51,9 +51,9 @@ export async function createProvider(
     const provider: Provider = {
         id: crypto.randomUUID(),
         name : name.trim(),
-        baseUrl : baseUrl.trim(),
+        base_url : baseUrl.trim(),
         //Placeholder for apiKey, key should be handed to the electron main process
-        apiKey : apiKey.trim() || undefined,
+        enc_API_key : apiKey.trim() || undefined,
     }
     // Here we would add the provider to the database
     return provider;
@@ -64,7 +64,7 @@ export async function createProvider(
 export interface TeammateInput {
     name: string;
     role: string;
-    providerId: string;
+    provider_id: string;
     model: string;
 }
 
@@ -78,8 +78,8 @@ export function validateTeammate(input: TeammateInput): TeammateError {
     if(!input.role.trim()) {
         errors.role = "Enter a  role.";
     }
-    if(!input.providerId.trim()) {
-        errors.providerId = "Select a provider.";
+    if(!input.provider_id.trim()) {
+        errors.provider_id = "Select a provider.";
     }
     if(!input.model.trim()) {
         errors.model = "Enter a model name.";
@@ -90,19 +90,19 @@ export function validateTeammate(input: TeammateInput): TeammateError {
 export async function createTeammate(
     name: string,
     role: string,
-    providerId: string,
+    provider_id: string,
     model: string
-): Promise<Teammate> {
-    const errors = validateTeammate({ name, role, providerId, model });
+): Promise<Teammates> {
+    const errors = validateTeammate({ name, role, provider_id: provider_id, model });
     if (Object.keys(errors).length > 0) {
         throw new Error("Invalid teammate input: " + JSON.stringify(errors));
     }
 
-    const teammate: Teammate = {
+    const teammate: Teammates = {
         id: crypto.randomUUID(),
         name: name.trim(),
         role: role.trim(),
-        providerId: providerId.trim(),
+        provider_id: provider_id.trim(),
         model: model.trim(),
     }
     // Here we would add the teammate to the database
