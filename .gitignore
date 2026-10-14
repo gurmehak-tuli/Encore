@@ -4,3 +4,17 @@ package-lock.json
 .env
 .env.*
 !.env.example
+
+# Build output
+dist/
+dist-ssr/
+*.local
+
+# Logs
+*.log
+
+# Editor and OS files
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json

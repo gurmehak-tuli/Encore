@@ -1,0 +1,258 @@
+import { Eye, EyeOff, KeyRound, Monitor, Moon, Sun, Trash2 } from "lucide-react"
+import { useTheme } from "next-themes"
+import { useState, type FormEvent } from "react"
+import { toast } from "sonner"
+import { PageHeader } from "@/components/PageHeader"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { PROVIDER_PRESETS } from "@/data/providers"
+import { useAppData } from "@/data/store"
+import { cn } from "@/lib/utils"
+
+export function SettingsPage() {
+  return (
+    <div className="space-y-12">
+      <PageHeader title="Settings" />
+      <ModelsSection />
+      <AppearanceSection />
+    </div>
+  )
+}
+
+function Section({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
+  return (
+    <section className="grid gap-6 md:grid-cols-[14rem_1fr]">
+      <div>
+        <h2 className="font-medium">{title}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+      </div>
+      <div className="min-w-0 space-y-6">{children}</div>
+    </section>
+  )
+}
+
+// US12: enter your own API key or a local model URL.
+function ModelsSection() {
+  const { providers, teammates, removeProvider } = useAppData()
+
+  return (
+    <Section
+      title="Models"
+      description="Connect a provider once, then choose it for any teammate. Models on your computer need no key."
+    >
+      {providers.length > 0 && (
+        <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+          {providers.map((p) => {
+            const users = teammates.filter((t) => t.providerId === p.id).length
+            return (
+              <li key={p.id} className="flex items-center gap-4 px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium">{p.name}</p>
+                  <p className="truncate font-mono text-xs text-muted-foreground">{p.baseUrl}</p>
+                </div>
+                <span className="hidden items-center gap-1.5 text-xs text-muted-foreground sm:inline-flex">
+                  {p.hasKey && <KeyRound className="size-3.5" />}
+                  {p.hasKey ? "Key saved" : "No key"}
+                </span>
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Remove ${p.name}`}
+                        aria-disabled={users > 0 || undefined}
+                        onClick={() => {
+                          if (users > 0) return
+                          removeProvider(p.id)
+                          toast.success(`Removed ${p.name}`)
+                        }}
+                        className={cn(users > 0 && "opacity-40 hover:bg-transparent")}
+                      />
+                    }
+                  >
+                    <Trash2 />
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    {users > 0 ? `Used by ${users} teammate${users > 1 ? "s" : ""}. Change them first.` : "Remove"}
+                  </TooltipContent>
+                </Tooltip>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <AddProviderForm />
+    </Section>
+  )
+}
+
+function AddProviderForm() {
+  const { addProvider } = useAppData()
+  const [presetId, setPresetId] = useState<string | null>("ollama")
+  const preset = PROVIDER_PRESETS.find((p) => p.id === presetId)
+  const [name, setName] = useState(preset?.label ?? "")
+  const [baseUrl, setBaseUrl] = useState(preset?.baseUrl ?? "")
+  const [apiKey, setApiKey] = useState("")
+  const [showKey, setShowKey] = useState(false)
+  const [errors, setErrors] = useState<Record<string, string>>({})
+
+  function choosePreset(id: string | null) {
+    const next = PROVIDER_PRESETS.find((p) => p.id === id)
+    setPresetId(id)
+    setName(next && next.id !== "custom" ? next.label : "")
+    setBaseUrl(next?.baseUrl ?? "")
+    setApiKey("")
+    setErrors({})
+  }
+
+  function save(e: FormEvent) {
+    e.preventDefault()
+    const found: Record<string, string> = {}
+    if (!name.trim()) found.name = "Give it a name you'll recognise."
+    if (!/^https?:\/\/\S+$/.test(baseUrl.trim())) found.baseUrl = "Enter a full address starting with http:// or https://"
+    if (preset?.needsKey && !apiKey.trim()) found.apiKey = `${preset.label} needs an API key.`
+    setErrors(found)
+    if (Object.keys(found).length > 0) return
+
+    addProvider({ name: name.trim(), baseUrl: baseUrl.trim(), apiKey: apiKey.trim() || undefined })
+    toast.success(`Connected ${name.trim()}`)
+    choosePreset(presetId)
+  }
+
+  return (
+    <form onSubmit={save} noValidate className="space-y-4 rounded-xl border bg-card p-5">
+      <h3 className="text-sm font-medium">Connect a provider</h3>
+
+      <div className="space-y-1.5">
+        <Label>Provider</Label>
+        <Select
+          value={presetId}
+          onValueChange={(v) => choosePreset(v as string | null)}
+          items={PROVIDER_PRESETS.map((p) => ({ value: p.id, label: p.label }))}
+        >
+          <SelectTrigger className="w-full sm:w-72" aria-label="Provider">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {PROVIDER_PRESETS.map((p) => (
+              <SelectItem key={p.id} value={p.id}>
+                {p.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field id="pv-name" label="Name" error={errors.name}>
+          <Input id="pv-name" value={name} onChange={(e) => setName(e.target.value)} aria-invalid={!!errors.name || undefined} />
+        </Field>
+        <Field id="pv-url" label="Base URL" error={errors.baseUrl}>
+          <Input
+            id="pv-url"
+            value={baseUrl}
+            onChange={(e) => setBaseUrl(e.target.value)}
+            placeholder="http://localhost:11434/v1"
+            className="font-mono text-xs"
+            aria-invalid={!!errors.baseUrl || undefined}
+          />
+        </Field>
+      </div>
+
+      <Field
+        id="pv-key"
+        label="API key"
+        error={errors.apiKey}
+        hint={preset?.needsKey ? "Stored encrypted on this computer." : "Optional. Models on your own computer don't need one."}
+      >
+        <div className="relative">
+          <Input
+            id="pv-key"
+            type={showKey ? "text" : "password"}
+            value={apiKey}
+            onChange={(e) => setApiKey(e.target.value)}
+            placeholder={preset?.needsKey ? "sk-…" : "Not needed"}
+            className="pr-10 font-mono text-xs"
+            autoComplete="off"
+            spellCheck={false}
+            aria-invalid={!!errors.apiKey || undefined}
+          />
+          <button
+            type="button"
+            onClick={() => setShowKey((s) => !s)}
+            aria-label={showKey ? "Hide key" : "Show key"}
+            className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-muted-foreground hover:text-foreground"
+          >
+            {showKey ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+          </button>
+        </div>
+      </Field>
+
+      <div className="flex justify-end">
+        <Button type="submit">Connect provider</Button>
+      </div>
+    </form>
+  )
+}
+
+function Field({
+  id,
+  label,
+  hint,
+  error,
+  children,
+}: {
+  id: string
+  label: string
+  hint?: string
+  error?: string
+  children: React.ReactNode
+}) {
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      {children}
+      {error ? (
+        <p className="text-xs text-destructive">{error}</p>
+      ) : (
+        hint && <p className="text-xs text-muted-foreground">{hint}</p>
+      )}
+    </div>
+  )
+}
+
+const THEMES = [
+  { value: "system", label: "Match system", icon: Monitor },
+  { value: "light", label: "Light", icon: Sun },
+  { value: "dark", label: "Dark", icon: Moon },
+]
+
+function AppearanceSection() {
+  const { theme, setTheme } = useTheme()
+  return (
+    <Section title="Appearance" description="Encore follows your computer's light or dark setting unless you pick one.">
+      <div role="radiogroup" aria-label="Theme" className="grid gap-2 sm:grid-cols-3">
+        {THEMES.map(({ value, label, icon: Icon }) => (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={theme === value}
+            onClick={() => setTheme(value)}
+            className={cn(
+              "flex items-center gap-2.5 rounded-xl border bg-card px-4 py-3 text-sm transition-colors hover:border-foreground/30",
+              theme === value && "border-ring ring-2 ring-ring/20"
+            )}
+          >
+            <Icon className="size-4 text-muted-foreground" />
+            {label}
+          </button>
+        ))}
+      </div>
+    </Section>
+  )
+}
