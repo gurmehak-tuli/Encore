@@ -105,8 +105,8 @@ export async function insertProvider(p:Provider) {
 	await myDatabase.model_providers.insert({
 		id: p.id,
 		name: p.name,
-		base_url: p.baseUrl,
-		enc_API_key: p.apiKeyEncrypted,
+		base_url: p.base_url,
+		enc_API_key: p.enc_API_key,
 	});
 }
 
@@ -115,7 +115,7 @@ export async function insertTeammate(t: Teammates) {
 		id: t.id,
 		name: t.name,
 		role: t.role,
-		providerId: t.providerId,
+		providerId: t.provider_id,
 		model: t.model,
 	});
 }
@@ -124,7 +124,7 @@ export async function insertTask(t: Task) {
 	await myDatabase.tasks.insert({
 		id: t.id,
 		prompt: t.prompt,
-		teammateId: t.teammateId,
+		teammateId: t.teammate_id,
 		response: t.response,
 		status: t.status,
 	});
