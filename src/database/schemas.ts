@@ -43,7 +43,7 @@ await myDatabase.addCollections({
 					type: "string",
 				},
 			},
-			required: ["id", "name", "base_url", "enc_API_key"],
+			required: ["id", "name", "base_url"],
 		},
 	},
 	teammates: {
