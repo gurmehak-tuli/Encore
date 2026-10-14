@@ -5,7 +5,7 @@ import type { Provider, Task, Teammate } from "./types"
 
 // App data now comes from the database layer (./db) through live queries.
 // Pages still only use useAppData(). The actions are async because database
-// writes are, so callers must await them (see the notes in the PR).
+// writes are, so callers must await them.
 
 type NewProvider = { name: string; baseUrl: string; apiKey?: string }
 type NewTeammate = Omit<Teammate, "id" | "hue">

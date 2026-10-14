@@ -10,7 +10,7 @@ import { seedProviders, seedTasks, seedTeammates } from "./seed"
 
 // TEMPORARY in-memory stand-in for the RxDB module.
 // store.tsx only talks to the functions exported at the bottom.
-// When the database teammate's module is ready, replace the contents of this
+// When the module is ready, replace the contents of this
 // file with re-exports of their functions (same names and signatures) and
 // delete makeTable and the seed imports. Nothing else needs to change.
 
@@ -49,7 +49,7 @@ const providers = makeTable<ProviderDoc>(
 const teammates = makeTable<TeammateDoc>(seedTeammates.map(toTeammateDoc))
 const tasks = makeTable<TaskDoc>(seedTasks.map(toTaskDoc))
 
-// ---------- the contract with the database teammate ----------
+// ---------- the contract with the database ----------
 
 // Live queries: call the callback now and on every change. Return a stop function.
 export const watchProviders = providers.watch
