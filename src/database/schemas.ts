@@ -144,6 +144,16 @@ export async function getAllTasks() {
 	return await myDatabase.tasks.find({}).exec();
 }
 
+export async function getTasksByTeammate(t:Teammates) {
+	return await myDatabase.tasks.find({
+		selector: {
+			teammateId: {
+				$eq: t.id
+			}
+		}
+	}).exec();
+}
+
 // TODO: Make proper functions to update the database based on what we actually need to update.
 // export async function updateDocument() {
 // 	const foundDocuments = await getAllModels();
