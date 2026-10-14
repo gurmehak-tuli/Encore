@@ -46,14 +46,18 @@ export function NewTeammateDialog() {
     setCustomModel("")
   }
 
-  function save(e: FormEvent) {
-    e.preventDefault()
-    if (!canSave) return
-    const created = addTeammate({ name: name.trim(), role: role.trim(), providerId: provider.id, model })
+ async function save(e: FormEvent) {
+  e.preventDefault()
+  if (!canSave) return
+  try {
+    const created = await addTeammate({ name: name.trim(), role: role.trim(), providerId: provider.id, model })
     toast.success(`${created.name} is ready for tasks`)
     reset()
     setOpen(false)
+  } catch {
+    toast.error("Could not save the teammate. Try again.")
   }
+}
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>

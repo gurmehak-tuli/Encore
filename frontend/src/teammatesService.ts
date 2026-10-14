@@ -1,7 +1,7 @@
 //File contains functions for creating and managing teammates and providers.
 // It is not fully implemented yet, as the database is still being set up.
 
-import { useSyncExternalStore } from "react";
+// import { useSyncExternalStore } from "react";
 import type { Teammates, Provider } from "./types";
 
 // --------provider management functions--------
