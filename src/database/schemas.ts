@@ -4,6 +4,7 @@ import {RxDBDevModePlugin} from "rxdb/plugins/dev-mode";
 import {wrappedValidateAjvStorage} from "rxdb/plugins/validate-ajv";
 import {createRxDatabase} from "rxdb/plugins/core";
 import {throwError} from "rxjs";
+import { v4 as uuid } from "uuid";
 
 const storage = wrappedValidateAjvStorage({
 	storage: getRxStorageDexie(),
@@ -64,11 +65,10 @@ await myDatabase.addCollections({
 	},
 });
 
+// TODO: split into function for every database
 export async function insertRecord(name: string, base_url: string, enc_API_key: string) {
-	// TODO: handle primaryKey here.
-	// Do with UUIDs
-	let primaryKey = 0;
-	throw new Error("Primary key not implemented");
+	// TODO: Check duplicates (unlikely but should still check)
+	let primaryKey = uuid();
 
 	await myDatabase.model_providers.insert({
 		id: primaryKey,
