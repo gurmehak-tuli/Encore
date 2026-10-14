@@ -94,13 +94,20 @@ await myDatabase.addCollections({
 				status: {
 					type: "TaskStatus",
 				},
+				created_at: {
+					type: "string",
+					format: "date-time",
+					final: true,
+				},
+				error_message: {
+					type: "string",
+				},
 			},
-			required: ["id", "prompt", "teammateId", "response", "status"],
+			required: ["id", "prompt", "teammateId", "response", "status", "created_at"],
 		},
 	},
 });
 
-// 
 export async function insertProvider(p:Provider) {
 	await myDatabase.model_providers.insert({
 		id: p.id,
@@ -127,6 +134,8 @@ export async function insertTask(t: Task) {
 		teammateId: t.teammate_id,
 		response: t.response,
 		status: t.status,
+		created_at: t.created_at,
+		error_message: t.error_message,
 	});
 }
 
