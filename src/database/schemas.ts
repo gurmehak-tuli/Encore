@@ -131,7 +131,8 @@ export async function insertTask(t: Task) {
 }
 
 // TODO: make versions of these that look for specific parameters
-// Resource: https://rxdb.info/rx-query.html
+// * rxdb syntax Resource: https://rxdb.info/rx-query.html
+// * mango query standard: https://github.com/cloudant/mango
 export async function getAllModels() {
 	return await myDatabase.model_providers.find({}).exec();
 }
