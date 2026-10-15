@@ -1,5 +1,5 @@
 import { ChevronRight, X } from "lucide-react"
-import { useState, type CSSProperties } from "react"
+import { useState, type CSSProperties, type ReactNode } from "react"
 import { Link, Outlet, useLocation, useSearchParams } from "react-router"
 import { StatusBadge, StatusDot } from "@/components/StatusBadge"
 import { TaskComposer } from "@/components/TaskComposer"
@@ -16,6 +16,35 @@ const SECTIONS: { status: TaskStatus; title: string }[] = [
   { status: "pending", title: "Waiting to start" },
   { status: "done", title: "Done" },
 ]
+
+type GroupBy = "status" | "teammate"
+
+type TaskGroup = {
+  key: string
+  title: string
+  icon: ReactNode
+  tasks: Task[]
+  failed?: boolean
+}
+
+function groupTasks(groupBy: GroupBy, tasks: Task[], teammates: Teammate[]): TaskGroup[] {
+  const groups: TaskGroup[] =
+    groupBy === "status"
+      ? SECTIONS.map(({ status, title }) => ({
+          key: status,
+          title,
+          icon: <StatusDot status={status} />,
+          tasks: tasks.filter((k) => k.status === status),
+          failed: status === "failed",
+        }))
+      : teammates.map((t) => ({
+          key: t.id,
+          title: t.name,
+          icon: <TeammateAvatar teammate={t} size="sm" />,
+          tasks: tasks.filter((k) => k.teammateId === t.id),
+        }))
+  return groups.filter((g) => g.tasks.length > 0)
+}
 
 function greeting(hour: number) {
   if (hour < 12) return "Good morning"
@@ -45,7 +74,20 @@ export function TasksPage() {
   const focusId = params.get("teammate")
   const focused = teammates.find((t) => t.id === focusId)
   const visible = focused ? tasks.filter((k) => k.teammateId === focused.id) : tasks
+  const groupBy: GroupBy = params.get("group") === "teammate" ? "teammate" : "status"
+  const groups = groupTasks(groupBy, visible, teammates)
   const [today] = useState(() => new Date())
+
+  // Change one search param and keep the rest, so focusing a teammate
+  // doesn't reset the grouping and the other way around.
+  function setParam(name: string, value: string | null) {
+    setParams((prev) => {
+      const next = new URLSearchParams(prev)
+      if (value) next.set(name, value)
+      else next.delete(name)
+      return next
+    })
+  }
 
   return (
     <div className="space-y-10">
@@ -70,7 +112,7 @@ export function TasksPage() {
             {focused && (
               <button
                 type="button"
-                onClick={() => setParams({})}
+                onClick={() => setParam("teammate", null)}
                 className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
               >
                 Show everyone
@@ -86,7 +128,7 @@ export function TasksPage() {
                 tasks={tasks.filter((k) => k.teammateId === t.id)}
                 selected={t.id === focused?.id}
                 dimmed={Boolean(focused) && t.id !== focused?.id}
-                onSelect={() => setParams(t.id === focused?.id ? {} : { teammate: t.id })}
+                onSelect={() => setParam("teammate", t.id === focused?.id ? null : t.id)}
               />
             ))}
           </div>
@@ -94,29 +136,36 @@ export function TasksPage() {
       )}
 
       <div className="space-y-8">
-        {SECTIONS.map(({ status, title }) => {
-          const list = visible.filter((k) => k.status === status)
-          if (list.length === 0) return null
-          return (
-            <section key={status} aria-labelledby={`sec-${status}`}>
-              <h2 id={`sec-${status}`} className="flex items-center gap-2 pb-2.5 text-sm font-medium">
-                <StatusDot status={status} />
-                {title}
-                <span className="font-normal text-muted-foreground tabular-nums">{list.length}</span>
-              </h2>
-              <ul
-                className={cn(
-                  "divide-y overflow-hidden rounded-xl border bg-card",
-                  status === "failed" && "border-status-failed/30"
-                )}
-              >
-                {list.map((k) => (
-                  <TaskRow key={k.id} task={k} teammate={teammates.find((t) => t.id === k.teammateId)} />
-                ))}
-              </ul>
-            </section>
-          )
-        })}
+        {visible.length > 0 && (
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-sm font-medium text-muted-foreground">Tasks</h2>
+            <GroupToggle value={groupBy} onChange={(g) => setParam("group", g === "teammate" ? g : null)} />
+          </div>
+        )}
+        {groups.map((group) => (
+          <section key={group.key} aria-labelledby={`sec-${group.key}`}>
+            <h2 id={`sec-${group.key}`} className="flex items-center gap-2 pb-2.5 text-sm font-medium">
+              {group.icon}
+              {group.title}
+              <span className="font-normal text-muted-foreground tabular-nums">{group.tasks.length}</span>
+            </h2>
+            <ul
+              className={cn(
+                "divide-y overflow-hidden rounded-xl border bg-card",
+                group.failed && "border-status-failed/30"
+              )}
+            >
+              {group.tasks.map((k) => (
+                <TaskRow
+                  key={k.id}
+                  task={k}
+                  teammate={teammates.find((t) => t.id === k.teammateId)}
+                  showTeammate={groupBy === "status"}
+                />
+              ))}
+            </ul>
+          </section>
+        ))}
         {visible.length === 0 && (
           <p className="rounded-xl border border-dashed px-5 py-8 text-center text-sm text-muted-foreground">
             {focused ? `${focused.name} has no tasks yet.` : "No tasks yet."} Describe one above to get started.
@@ -182,7 +231,40 @@ function TeammateCard({
   )
 }
 
-function TaskRow({ task, teammate }: { task: Task; teammate?: Teammate }) {
+const GROUP_OPTIONS: { value: GroupBy; label: string }[] = [
+  { value: "status", label: "Status" },
+  { value: "teammate", label: "Teammate" },
+]
+
+function GroupToggle({ value, onChange }: { value: GroupBy; onChange: (value: GroupBy) => void }) {
+  return (
+    <div role="radiogroup" aria-label="Group tasks by" className="flex items-center gap-1 text-sm">
+      <span className="pr-1 text-muted-foreground">Group by</span>
+      {GROUP_OPTIONS.map((option) => {
+        const selected = option.value === value
+        return (
+          <button
+            key={option.value}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            onClick={() => onChange(option.value)}
+            className={cn(
+              "rounded-full border px-3 py-1 transition-colors",
+              selected
+                ? "border-foreground/20 bg-muted font-medium text-foreground"
+                : "border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+            )}
+          >
+            {option.label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+function TaskRow({ task, teammate, showTeammate }: { task: Task; teammate?: Teammate; showTeammate: boolean }) {
   const { search } = useLocation()
   return (
     <li>
@@ -190,15 +272,16 @@ function TaskRow({ task, teammate }: { task: Task; teammate?: Teammate }) {
         to={`/app/tasks/${task.id}${search}`}
         className="group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
       >
-        {teammate && <TeammateAvatar teammate={teammate} size="sm" />}
+        {showTeammate && teammate && <TeammateAvatar teammate={teammate} size="sm" />}
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm">{task.prompt}</span>
           {task.status === "failed" && task.error && (
             <span className="block truncate text-xs text-status-failed">{task.error}</span>
           )}
         </span>
-        <span className="hidden text-xs text-muted-foreground sm:inline">{teammate?.name}</span>
-        <span className="w-24 text-right text-xs whitespace-nowrap text-muted-foreground">
+        {showTeammate && <span className="hidden text-xs text-muted-foreground sm:inline">{teammate?.name}</span>}
+        <StatusBadge status={task.status} className="w-18 shrink-0" />
+        <span className="hidden w-24 text-right text-xs sm:inline whitespace-nowrap text-muted-foreground">
           {timeAgo(task.finishedAt ?? task.createdAt)}
         </span>
         <ChevronRight className="size-4 text-muted-foreground/50 transition-transform group-hover:translate-x-0.5" />

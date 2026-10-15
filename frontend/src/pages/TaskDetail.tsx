@@ -68,7 +68,7 @@ function TaskResult({ task, teammate }: { task: Task; teammate: Teammate }) {
     return (
       <div className="space-y-3 rounded-xl border border-status-failed/30 bg-status-failed/5 p-4 text-sm">
         <p className="font-medium text-status-failed">This task didn't finish</p>
-        <p className="text-foreground/80">{task.error}</p>
+        <p className="text-foreground/80">{task.error || "No error message was returned. Check the model settings and try again."}</p>
         <Button variant="outline" size="sm" render={<Link to="/app/settings" />}>
           Open settings
         </Button>
