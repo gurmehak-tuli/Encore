@@ -1,0 +1,167 @@
+import {getRxStorageDexie} from "rxdb/plugins/storage-dexie";
+import {addRxPlugin, RxCollection} from "rxdb/plugins/core";
+import {RxDBDevModePlugin} from "rxdb/plugins/dev-mode";
+import {wrappedValidateAjvStorage} from "rxdb/plugins/validate-ajv";
+import {createRxDatabase} from "rxdb/plugins/core";
+import { v4 as uuid } from "uuid";
+import { Provider } from "../../frontend/src/types";
+import { Teammates } from "../../frontend/src/types";
+import { TaskStatus } from "../../frontend/src/types";
+import {Task} from "../../frontend/src/types";
+
+const storage = wrappedValidateAjvStorage({
+	storage: getRxStorageDexie(),
+});
+
+addRxPlugin(RxDBDevModePlugin);
+
+const myDatabase = await createRxDatabase({
+	name: "mydatabase",
+	storage: storage,
+});
+
+await myDatabase.addCollections({
+	// name of the collection
+	model_providers: {
+		// we use the JSON-schema standard
+		schema: {
+			version: 0,
+			primaryKey: "id",
+			type: "object",
+			properties: {
+				id: {
+					type: "string",
+					maxLength: 100, // <- the primary key must have maxLength
+				},
+				name: {
+					type: "string",
+				},
+				base_url: {
+					type: "string",
+				},
+				enc_API_key: {
+					type: "string",
+				},
+			},
+			required: ["id", "name", "base_url"],
+		},
+	},
+	teammates: {
+		schema: {
+			version: 0,
+			primaryKey: "id",
+			type: "object",
+			properties: {
+				id: {
+					type: "string",
+					maxLength: 100,
+				},
+				name: {
+					type: "string",
+				},
+				role: {
+					type: "string",
+				},
+				provider_id: {
+					type: "string",
+				},
+				model: {
+					type: "string",
+				},
+			},
+			required: ["id", "name", "role", "provider_id", "model"],
+		},
+	},
+	tasks: {
+		schema: {
+			version: 0,
+			primaryKey: "id",
+			type: "object",
+			properties: {
+				id: {
+					type: "string",
+					maxLength: 100,
+				},
+				prompt: {
+					type: "string",
+				},
+				teammateId: {
+					type: "string",
+				},
+				response: {
+					type: "string",
+				},
+				status: {
+					type: "TaskStatus",
+				},
+			},
+			required: ["id", "prompt", "teammateId", "response", "status"],
+		},
+	},
+});
+
+// 
+export async function insertProvider(p:Provider) {
+	await myDatabase.model_providers.insert({
+		id: p.id,
+		name: p.name,
+		base_url: p.base_url,
+		enc_API_key: p.enc_API_key,
+	});
+}
+
+export async function insertTeammate(t: Teammates) {
+	await myDatabase.teammates.insert({
+		id: t.id,
+		name: t.name,
+		role: t.role,
+		providerId: t.provider_id,
+		model: t.model,
+	});
+}
+
+export async function insertTask(t: Task) {
+	await myDatabase.tasks.insert({
+		id: t.id,
+		prompt: t.prompt,
+		teammateId: t.teammate_id,
+		response: t.response,
+		status: t.status,
+	});
+}
+
+// TODO: make versions of these that look for specific parameters
+// * rxdb syntax Resource: https://rxdb.info/rx-query.html
+// * mango query standard: https://github.com/cloudant/mango
+export async function getAllModels() {
+	return await myDatabase.model_providers.find({}).exec();
+}
+
+export async function getAllTeammates() {
+	return await myDatabase.teammates.find({}).exec();
+}
+
+export async function getAllTasks() {
+	return await myDatabase.tasks.find({}).exec();
+}
+
+export async function getTasksByTeammate(t:Teammates) {
+	return await myDatabase.tasks.find({
+		selector: {
+			teammateId: {
+				$eq: t.id
+			}
+		}
+	}).exec();
+}
+
+// TODO: Make proper functions to update the database based on what we actually need to update.
+// export async function updateDocument() {
+// 	const foundDocuments = await getAllModels();
+
+// 	const firstDocument = foundDocuments[0];
+
+// 	await firstDocument.patch({
+		
+// 	});
+// }
