@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
 import { toProvider, toTask, toTeammate, toTaskDoc, toTeammateDoc } from "./convert"
 import * as db from "./db"
+import { sendPrompt } from "./sendPrompt"
 import type { Provider, Task, Teammate } from "./types"
 
 // App data now comes from the database layer (./db) through live queries.
@@ -74,6 +75,10 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     },
 
     addTask: async (teammateId, prompt) => {
+      // Look these up now, before any await, so we use the data as it is at submit time.
+      const teammate = teammates.find((t) => t.id === teammateId)
+      const provider = providers.find((p) => p.id === teammate?.providerId)
+
       const task: Task = {
         id: crypto.randomUUID(),
         teammateId,
@@ -83,15 +88,26 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       }
       await db.insertTask(toTaskDoc(task))
 
-      // TODO(sendPrompt): run the task once that function exists.
-      //   await db.updateTask(task.id, { status: "running" })
-      //   try {
-      //     const output = await sendPrompt(...)   // teammate's provider, model, and the prompt
-      //     await db.updateTask(task.id, { status: "done", output, finished_at: new Date().toISOString() })
-      //   } catch (err) {
-      //     await db.updateTask(task.id, { status: "failed", error: String(err), finished_at: new Date().toISOString() })
-      //   }
-      // The live query then moves the task between the groups on the Tasks page.
+      // Run the task in the background. We deliberately do not await it:
+      // a local model can take up to two minutes and the form shouldn't freeze.
+      // The live query moves the task between the groups on the Tasks page.
+      void (async () => {
+        try {
+          if (!teammate || !provider) {
+            throw new Error("This teammate's provider no longer exists. Choose another one in Teammates.")
+          }
+          await db.updateTask(task.id, { status: "running" })
+          const apiKey = await db.getProviderApiKey(provider.id)
+          const output = await sendPrompt({ baseUrl: provider.baseUrl, apiKey, model: teammate.model }, prompt)
+          await db.updateTask(task.id, { status: "done", output, finished_at: new Date().toISOString() })
+        } catch (err) {
+          await db.updateTask(task.id, {
+            status: "failed",
+            error: err instanceof Error ? err.message : String(err),
+            finished_at: new Date().toISOString(),
+          })
+        }
+      })().catch(console.error) // last resort: the database write itself failed
 
       return task
     },

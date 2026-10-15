@@ -61,3 +61,6 @@ export const deleteProvider = async (id: string) => providers.remove(id)
 export const insertTeammate = async (doc: TeammateDoc) => teammates.insert(doc)
 export const insertTask = async (doc: TaskDoc) => tasks.insert(doc)
 export const updateTask = async (id: string, changes: Partial<TaskDoc>) => tasks.patch(id, changes)
+
+// TODO(encryption): implement this in the database layer, which can access the encrypted data. 
+export const getProviderApiKey = async (_providerId: string): Promise<string | undefined> => undefined
