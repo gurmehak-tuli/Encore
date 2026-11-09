@@ -164,13 +164,48 @@ export async function getTasksByTeammate(t:Teammates) {
 	}).exec();
 }
 
+export async function deleteProvider(p:Provider) {
+	return await myDatabase.model_providers.findOne({
+		selector: {
+			teammateId: {
+				$eq: p.id
+			}
+		}
+	}).remove();
+}
+
 // TODO: Make proper functions to update the database based on what we actually need to update.
-// export async function updateDocument() {
-// 	const foundDocuments = await getAllModels();
+export async function updateTask(t: Task) {
+	const foundDocument = myDatabase.tasks.findOne({
+		selector: {
+			teammateId: {
+				$eq: t.id
+			}
+		}
+	});
 
-// 	const firstDocument = foundDocuments[0];
+	// HACK: Update entire document
+	await foundDocument.patch({
+		id: t.id,
+		prompt: t.prompt,
+		teammateId: t.teammate_id,
+		response: t.response,
+		status: t.status,
+		created_at: t.created_at,
+		error_message: t.error_message,
+	})
+}
 
-// 	await firstDocument.patch({
-		
-// 	});
-// }
+export async function getProviderApiKey(p:Provider) {
+	const query = await myDatabase.model_providers.findOne({
+		selector: {
+			teammateId: {
+				$eq: p.id
+			}
+		}
+	}).exec();
+
+	return query.get('enc_API_key');
+}
+
+// TODO: get clarification on 'watch' function implementation
