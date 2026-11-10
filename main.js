@@ -1,4 +1,9 @@
-const {app, BrowserWindow} = require("electron/main");
+const { app, BrowserWindow, shell } = require("electron/main");
+const { signInWithGoogle, emailFromIdToken } = require("./google-auth");
+
+try {
+	process.loadEnvFile();
+} catch { }
 
 const createWindow = () => {
 	const win = new BrowserWindow({
@@ -17,6 +22,14 @@ app.whenReady().then(() => {
 			createWindow();
 		}
 	});
+
+	if (process.env.ENCORE_GOOGLE_SIGNIN === "1") {
+		signInWithGoogle((url) => shell.openExternal(url))
+			.then((tokens) => {
+				console.log(`Signed in as ${emailFromIdToken(tokens.id_token) ?? "unknown"} (refresh token: ${tokens.refresh_token ? "yes" : "no"})`);
+			})
+			.catch((err) => console.error(err.message));
+	}
 });
 
 app.on("window-all-closed", () => {
