@@ -1,13 +1,11 @@
 import {getRxStorageDexie} from "rxdb/plugins/storage-dexie";
-import {addRxPlugin, RxCollection} from "rxdb/plugins/core";
+import {addRxPlugin} from "rxdb/plugins/core";
 import {RxDBDevModePlugin} from "rxdb/plugins/dev-mode";
 import {wrappedValidateAjvStorage} from "rxdb/plugins/validate-ajv";
 import {createRxDatabase} from "rxdb/plugins/core";
-import { v4 as uuid } from "uuid";
-import { Provider } from "../../frontend/src/types";
-import { Teammates } from "../../frontend/src/types";
-import { TaskStatus } from "../../frontend/src/types";
-import {Task} from "../../frontend/src/types";
+import type { Provider } from "../../../frontend/src/types.ts";
+import type { Teammates } from "../../../frontend/src/types.ts";
+import type { Task } from "../../../frontend/src/types.ts";
 
 const storage = wrappedValidateAjvStorage({
 	storage: getRxStorageDexie(),
