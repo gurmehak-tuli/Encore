@@ -25,3 +25,9 @@ export interface Task {
     created_at: Date;
     error_message: string | null;
 }
+
+export interface Log {
+    id: string;
+    loggedAt: string;
+    log: string;
+}

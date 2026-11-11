@@ -6,6 +6,7 @@ import {createRxDatabase} from "rxdb/plugins/core";
 import type { Provider } from "../../../frontend/src/types.ts";
 import type { Teammates } from "../../../frontend/src/types.ts";
 import type { Task } from "../../../frontend/src/types.ts";
+import type { Log } from "../../../frontend/src/types.ts";
 
 const storage = wrappedValidateAjvStorage({
 	storage: getRxStorageDexie(),
@@ -104,6 +105,28 @@ await myDatabase.addCollections({
 			required: ["id", "prompt", "teammateId", "response", "status", "created_at"],
 		},
 	},
+	logs: {
+		schema: {
+			version: 0,
+			primaryKey: "id",
+			type: "object",
+			properties: {
+				id: {
+					type: 'string',
+					maxLength: 100,
+				},
+				loggedAt: {
+					type: 'string',
+					format: "date-time",
+					final: true,
+				},
+				log: {
+					type: 'string'
+				},
+			},
+			required: ['id', 'loggedAt', 'log']
+		}
+	}
 });
 
 export async function insertProvider(p:Provider) {
@@ -137,6 +160,14 @@ export async function insertTask(t: Task) {
 	});
 }
 
+export async function insertLog(l: Log) {
+	await myDatabase.tasks.insert({
+		id: l.id,
+		loggedAt: l.loggedAt,
+		log: l.log,
+	});
+}
+
 // TODO: make versions of these that look for specific parameters
 // * rxdb syntax Resource: https://rxdb.info/rx-query.html
 // * mango query standard: https://github.com/cloudant/mango
@@ -151,6 +182,12 @@ export async function insertTask(t: Task) {
 // export async function getAllTasks() {
 // 	return await myDatabase.tasks.find({}).exec();
 // }
+
+// For now just return every single log at once.
+// TODO: support finding logs at specific time ranges
+export async function getAllLogs() {
+	return await myDatabase.logs.find({}).exec();
+}
 
 export async function getTasksByTeammate(t:Teammates) {
 	return await myDatabase.tasks.find({
