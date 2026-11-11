@@ -140,17 +140,17 @@ export async function insertTask(t: Task) {
 // TODO: make versions of these that look for specific parameters
 // * rxdb syntax Resource: https://rxdb.info/rx-query.html
 // * mango query standard: https://github.com/cloudant/mango
-export async function getAllModels() {
-	return await myDatabase.model_providers.find({}).exec();
-}
+// export async function getAllModels() {
+// 	return await myDatabase.model_providers.find({}).exec();
+// }
 
-export async function getAllTeammates() {
-	return await myDatabase.teammates.find({}).exec();
-}
+// export async function getAllTeammates() {
+// 	return await myDatabase.teammates.find({}).exec();
+// }
 
-export async function getAllTasks() {
-	return await myDatabase.tasks.find({}).exec();
-}
+// export async function getAllTasks() {
+// 	return await myDatabase.tasks.find({}).exec();
+// }
 
 export async function getTasksByTeammate(t:Teammates) {
 	return await myDatabase.tasks.find({
@@ -172,7 +172,6 @@ export async function deleteProvider(p:Provider) {
 	}).remove();
 }
 
-// TODO: Make proper functions to update the database based on what we actually need to update.
 export async function updateTask(t: Task) {
 	const foundDocument = myDatabase.tasks.findOne({
 		selector: {
