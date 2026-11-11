@@ -130,6 +130,14 @@ await myDatabase.addCollections({
 });
 
 export async function insertProvider(p:Provider) {
+	if (p.id == null) {
+		throw("No providor ID given.");
+	} else if (p.name == null) {
+		throw("No provider name given.");
+	} else if (p.base_url == null) {
+		throw("No provider base_url given");
+	}
+
 	await myDatabase.model_providers.insert({
 		id: p.id,
 		name: p.name,
@@ -139,6 +147,18 @@ export async function insertProvider(p:Provider) {
 }
 
 export async function insertTeammate(t: Teammates) {
+	if (t.id == null) {
+		throw("No Teammate ID given.");
+	} else if (t.name == null) {
+		throw("No Teammate name given.");
+	} else if (t.role == null) {
+		throw("No Teammate role given");
+	} else if (t.provider_id == null) {
+		throw("No Teammate Provider ID given");
+	} else if (t.model == null) {
+		throw("No Teammate model given");
+	}
+
 	await myDatabase.teammates.insert({
 		id: t.id,
 		name: t.name,
@@ -149,6 +169,18 @@ export async function insertTeammate(t: Teammates) {
 }
 
 export async function insertTask(t: Task) {
+	if (t.id == null) {
+		throw("No Task ID given.");
+	} else if (t.prompt == null) {
+		throw("No Task prompt given.");
+	} else if (t.teammate_id == null) {
+		throw("No Task Teammate ID given");
+	} else if (t.status == null) {
+		throw("No Task status given");
+	} else if (t.created_at == null) {
+		throw("No Task created_at time given");
+	}
+
 	await myDatabase.tasks.insert({
 		id: t.id,
 		prompt: t.prompt,
@@ -161,6 +193,14 @@ export async function insertTask(t: Task) {
 }
 
 export async function insertLog(l: Log) {
+	if (l.id == null) {
+		throw("No Log ID given.");
+	} else if (l.loggedAt == null) {
+		throw("No loggedAt time given.");
+	} else if (l.log == null) {
+		throw("No Log message given");
+	}
+
 	await myDatabase.tasks.insert({
 		id: l.id,
 		loggedAt: l.loggedAt,
@@ -190,6 +230,10 @@ export async function getAllLogs() {
 }
 
 export async function getTasksByTeammate(t:Teammates) {
+	if (t.id == null) {
+		throw("No Teammate ID given.");
+	}
+
 	return await myDatabase.tasks.find({
 		selector: {
 			teammateId: {
@@ -200,6 +244,10 @@ export async function getTasksByTeammate(t:Teammates) {
 }
 
 export async function deleteProvider(p:Provider) {
+	if (p.id == null) {
+		throw("No providor ID given.");
+	}
+
 	return await myDatabase.model_providers.findOne({
 		selector: {
 			teammateId: {
@@ -210,6 +258,10 @@ export async function deleteProvider(p:Provider) {
 }
 
 export async function updateTask(t: Task) {
+	if (t.id == null) {
+		throw("No Task ID given.");
+	}
+
 	const foundDocument = myDatabase.tasks.findOne({
 		selector: {
 			teammateId: {
@@ -231,6 +283,10 @@ export async function updateTask(t: Task) {
 }
 
 export async function getProviderApiKey(p:Provider) {
+	if (p.id == null) {
+		throw("No providor ID given.");
+	}
+
 	const query = await myDatabase.model_providers.findOne({
 		selector: {
 			teammateId: {
