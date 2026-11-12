@@ -17,6 +17,7 @@ export function SettingsPage() {
     <div className="space-y-12">
       <PageHeader title="Settings" />
       <ModelsSection />
+      {window.encore && <AccountsSection />}
       <AppearanceSection />
     </div>
   )
@@ -31,6 +32,40 @@ function Section({ title, description, children }: { title: string; description:
       </div>
       <div className="min-w-0 space-y-6">{children}</div>
     </section>
+  )
+}
+
+// US05: connect a Google account so teammates can read Gmail. Only shown in the Electron app.
+// shortcut: status lives in this component and resets on restart, like the token in ipc.js; card 4 persists both.
+function AccountsSection() {
+  const [email, setEmail] = useState<string>()
+  const [connecting, setConnecting] = useState(false)
+
+  async function connect() {
+    setConnecting(true)
+    try {
+      const account = await window.encore!.connectGoogle()
+      setEmail(account.email)
+      toast.success(`Connected ${account.email}`)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err))
+    } finally {
+      setConnecting(false)
+    }
+  }
+
+  return (
+    <Section title="Accounts" description="Let teammates use your accounts. Encore only asks for read access to Gmail.">
+      <div className="flex items-center gap-4 rounded-xl border bg-card px-4 py-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium">Google</p>
+          <p className="truncate text-xs text-muted-foreground">{email ? `Connected as ${email}` : "Not connected"}</p>
+        </div>
+        <Button variant="outline" onClick={connect} disabled={connecting}>
+          {connecting ? "Waiting for browser…" : email ? "Reconnect" : "Connect Google"}
+        </Button>
+      </div>
+    </Section>
   )
 }
 

@@ -1,0 +1,40 @@
+// The main-process side of window.encore. Each handler answers one channel that
+// preload.js calls. Keep the channel names, they match preload.js.
+
+const {ipcMain, shell} = require("electron/main");
+const {getSecrets} = require("./secrets");
+const {signInWithGoogle, emailFromIdToken, gmailMcpServer} = require("./google-auth");
+const {connectMcpServers} = require("./mcp-client");
+const {runAgent} = require("./agent");
+
+// shortcut: tokens live in memory, so they expire after ~1h and on restart; card 4 stores the encrypted refresh token.
+let googleTokens;
+
+function registerIpc() {
+	// encryptKey(plainKey): Promise<string>
+	// Returns the encrypted string to store in the database (enc_api_key).
+	ipcMain.handle("secrets:encrypt", async (_event, plainKey) => {
+		return getSecrets().encryptSecret(plainKey);
+	});
+
+	// connectGoogle(): Promise<{ email: string }>
+	ipcMain.handle("google:connect", async () => {
+		googleTokens = await signInWithGoogle((url) => shell.openExternal(url));
+		return {email: emailFromIdToken(googleTokens.id_token)};
+	});
+
+	// runTask(settings, prompt, role?): Promise<string>
+	// settings.apiKey arrives ENCRYPTED; it is decrypted only here, in the main process.
+	ipcMain.handle("task:run", async (_event, settings, prompt, role) => {
+		const apiKey = settings.apiKey ? getSecrets().decryptSecret(settings.apiKey) : undefined;
+		const mcp = await connectMcpServers(googleTokens ? {gmail: gmailMcpServer(googleTokens.access_token)} : {});
+		try {
+			if (mcp.errors.length) throw new Error(mcp.errors.map((e) => `${e.server}: ${e.message}`).join("; "));
+			return await runAgent({...settings, apiKey}, prompt, role, mcp);
+		} finally {
+			await mcp.close();
+		}
+	});
+}
+
+module.exports = {registerIpc};
