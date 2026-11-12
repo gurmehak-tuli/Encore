@@ -26,6 +26,7 @@ const OTHER = "__other__"
 
 type ModelList = { providerId: string; models: string[]; error?: string }
 
+// Claude was used to help write this code
 // Loads the models a provider offers while the dialog is open. During a load, `list`
 // may still belong to the previous provider, so it is only used when the ids match.
 function useProviderModels(provider: Provider | undefined, enabled: boolean) {
