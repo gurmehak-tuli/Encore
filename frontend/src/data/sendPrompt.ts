@@ -6,6 +6,7 @@ export type ModelSettings = {
   baseUrl: string
   apiKey?: string // optional: local models don't need one
   model: string
+  role?: string // teammates job description
 }
 
 // Local models on a laptop can take over a minute to reply.
@@ -23,7 +24,12 @@ export async function sendPrompt(settings: ModelSettings, prompt: string, timeou
       headers,
       body: JSON.stringify({
         model: settings.model,
-        messages: [{ role: "user", content: prompt }],
+        messages: [
+          ...(settings.role
+            ? [{ role: "system", content: `You are an AI teammate. Your job: ${settings.role}` }]
+            : []),
+          { role: "user", content: prompt },
+        ],
       }),
       signal: AbortSignal.timeout(timeoutMs),
     })
