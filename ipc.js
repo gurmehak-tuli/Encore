@@ -3,7 +3,7 @@
 
 const {ipcMain, shell} = require("electron/main");
 const {getSecrets} = require("./secrets");
-const {signInWithGoogle, emailFromIdToken, gmailMcpServer} = require("./google-auth");
+const {signInWithGoogle, revokeGoogleToken, emailFromIdToken, gmailMcpServer} = require("./google-auth");
 const {connectMcpServers} = require("./mcp-client");
 const {runAgent} = require("./agent");
 const {listModels} = require("./models");
@@ -29,6 +29,24 @@ function registerIpc() {
 	ipcMain.handle("google:connect", async () => {
 		googleTokens = await signInWithGoogle((url) => shell.openExternal(url));
 		return {email: emailFromIdToken(googleTokens.id_token)};
+	});
+
+	// googleStatus(): Promise<{ email: string } | null>
+	// Lets the settings screen show the right status when it opens.
+	ipcMain.handle("google:status", async () => {
+		return googleTokens ? {email: emailFromIdToken(googleTokens.id_token)} : null;
+	});
+
+	// Claude was used to help write this code
+	// disconnectGoogle(): Promise<void>
+	// Deletes the stored token first, so teammates lose access even if Google can't be reached to revoke it.
+	ipcMain.handle("google:disconnect", async () => {
+		const tokens = googleTokens;
+		googleTokens = undefined;
+		const token = tokens?.refresh_token ?? tokens?.access_token;
+		if (token) {
+			await revokeGoogleToken(token).catch((err) => console.error(`Google revoke failed: ${err.message}`));
+		}
 	});
 
 	// runTask(settings, prompt, role?): Promise<string>

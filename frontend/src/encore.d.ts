@@ -11,6 +11,8 @@ export type RunTaskSettings = {
  
 export type EncoreApi = {
   connectGoogle: () => Promise<{ email: string }>
+  googleStatus: () => Promise<{ email: string } | null> // null when not connected
+  disconnectGoogle: () => Promise<void> // deletes the stored token and revokes it with Google
   runTask: (settings: RunTaskSettings, prompt: string, role?: string) => Promise<string>
   // Encrypts a plain API key and returns the string to store. The plain key is
   // never stored, and there is no way for the page to decrypt it again.
