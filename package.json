@@ -14,9 +14,11 @@
   "type": "commonjs",
   "main": "main.js",
   "scripts": {
-    "start": "electron .",
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
+  "build:frontend": "npm --prefix frontend run build",
+  "start": "npm run build:frontend && electron .",
+  "start:dev": "electron . --dev",
+  "test": "echo \"Error: no test specified\" && exit 1"
+},
   "devDependencies": {
     "@types/uuid": "^10.0.0",
     "@types/node": "^24.19.2",
@@ -29,4 +31,5 @@
     "rxdb": "^17.6.0",
     "rxjs": "^7.8.2"
   }
+  
 }
