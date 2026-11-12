@@ -17,7 +17,7 @@
   "build:frontend": "npm --prefix frontend run build",
   "start": "npm run build:frontend && electron .",
   "start:dev": "electron . --dev",
-  "test": "node --test secrets.test.js"
+  "test": "node --test secrets.test.js agent.test.js"
 },
   "devDependencies": {
     "@types/node": "^24.19.2",

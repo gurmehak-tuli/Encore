@@ -98,7 +98,11 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
           }
           await db.updateTask(task.id, { status: "running" })
           const apiKey = await db.getProviderApiKey(provider.id)
-          const output = await sendPrompt({ baseUrl: provider.baseUrl, apiKey, model: teammate.model, role: teammate.role }, prompt)
+          const settings = { baseUrl: provider.baseUrl, apiKey, model: teammate.model }
+          // In Electron the main process runs the task, so it can use connected accounts (Gmail).
+          const output = window.encore
+            ? await window.encore.runTask(settings, prompt, teammate.role)
+            : await sendPrompt({ ...settings, role: teammate.role }, prompt)
           await db.updateTask(task.id, { status: "done", output, finished_at: new Date().toISOString() })
         } catch (err) {
           await db.updateTask(task.id, {

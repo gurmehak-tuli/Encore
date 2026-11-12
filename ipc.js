@@ -1,33 +1,40 @@
 // The main-process side of window.encore. Each handler answers one channel that
-// preload.js calls. These are placeholders, keep the channel names, they match preload.js.
-// If the handlers already exist in another file, delete this one and change the
-// require in main.js instead.
+// preload.js calls. Keep the channel names, they match preload.js.
 
-const {ipcMain} = require("electron/main");
+const {ipcMain, shell} = require("electron/main");
 const {getSecrets} = require("./secrets");
- 
+const {signInWithGoogle, emailFromIdToken, gmailMcpServer} = require("./google-auth");
+const {connectMcpServers} = require("./mcp-client");
+const {runAgent} = require("./agent");
+
+// shortcut: tokens live in memory, so they expire after ~1h and on restart; card 4 stores the encrypted refresh token.
+let googleTokens;
+
 function registerIpc() {
 	// encryptKey(plainKey): Promise<string>
 	// Returns the encrypted string to store in the database (enc_api_key).
 	ipcMain.handle("secrets:encrypt", async (_event, plainKey) => {
 		return getSecrets().encryptSecret(plainKey);
 	});
- 
+
 	// connectGoogle(): Promise<{ email: string }>
-	// PLACEHOLDER for the google-signin owner. To store the refresh token, use
-	// getSecrets().encryptSecret(token) and getSecrets().decryptSecret(stored).
 	ipcMain.handle("google:connect", async () => {
-		throw new Error("google:connect is not implemented yet");
+		googleTokens = await signInWithGoogle((url) => shell.openExternal(url));
+		return {email: emailFromIdToken(googleTokens.id_token)};
 	});
- 
+
 	// runTask(settings, prompt, role?): Promise<string>
-	// PLACEHOLDER for the sendPrompt owner. settings.apiKey arrives ENCRYPTED:
-	// call getSecrets().decryptSecret(settings.apiKey) here, in the main process,
-	// right before calling sendPrompt. Skip it when no key was saved (local models).
-	ipcMain.handle("task:run", async (_event, _settings, _prompt, _role) => {
-		throw new Error("task:run is not implemented yet");
+	// settings.apiKey arrives ENCRYPTED; it is decrypted only here, in the main process.
+	ipcMain.handle("task:run", async (_event, settings, prompt, role) => {
+		const apiKey = settings.apiKey ? getSecrets().decryptSecret(settings.apiKey) : undefined;
+		const mcp = await connectMcpServers(googleTokens ? {gmail: gmailMcpServer(googleTokens.access_token)} : {});
+		try {
+			if (mcp.errors.length) throw new Error(mcp.errors.map((e) => `${e.server}: ${e.message}`).join("; "));
+			return await runAgent({...settings, apiKey}, prompt, role, mcp);
+		} finally {
+			await mcp.close();
+		}
 	});
 }
- 
+
 module.exports = {registerIpc};
- 
