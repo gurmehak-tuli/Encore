@@ -8,4 +8,5 @@ contextBridge.exposeInMainWorld("encore", {
 	connectGoogle: () => ipcRenderer.invoke("google:connect"),
 	runTask: (settings, prompt, role) => ipcRenderer.invoke("task:run", settings, prompt, role),
 	encryptKey: (plainKey) => ipcRenderer.invoke("secrets:encrypt", plainKey),
+	listModels: (settings) => ipcRenderer.invoke("models:list", settings),
 });

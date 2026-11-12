@@ -6,6 +6,7 @@ const {getSecrets} = require("./secrets");
 const {signInWithGoogle, emailFromIdToken, gmailMcpServer} = require("./google-auth");
 const {connectMcpServers} = require("./mcp-client");
 const {runAgent} = require("./agent");
+const {listModels} = require("./models");
 
 // shortcut: tokens live in memory, so they expire after ~1h and on restart; card 4 stores the encrypted refresh token.
 let googleTokens;
@@ -15,6 +16,13 @@ function registerIpc() {
 	// Returns the encrypted string to store in the database (enc_api_key).
 	ipcMain.handle("secrets:encrypt", async (_event, plainKey) => {
 		return getSecrets().encryptSecret(plainKey);
+	});
+
+	// listModels({ baseUrl, apiKey? }): Promise<string[]>
+	// settings.apiKey arrives ENCRYPTED, same as task:run.
+	ipcMain.handle("models:list", async (_event, settings) => {
+		const apiKey = settings.apiKey ? getSecrets().decryptSecret(settings.apiKey) : undefined;
+		return listModels(settings.baseUrl, apiKey);
 	});
 
 	// connectGoogle(): Promise<{ email: string }>
