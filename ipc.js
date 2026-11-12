@@ -29,6 +29,7 @@ function registerIpc() {
 		return googleTokens ? {email: emailFromIdToken(googleTokens.id_token)} : null;
 	});
 
+	// Claude was used to help write this code
 	// disconnectGoogle(): Promise<void>
 	// Deletes the stored token first, so teammates lose access even if Google can't be reached to revoke it.
 	ipcMain.handle("google:disconnect", async () => {

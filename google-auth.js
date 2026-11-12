@@ -107,6 +107,7 @@ function emailFromIdToken(idToken) {
 	}
 }
 
+// Claude was used to help write this code
 // Tells Google to cancel the token, so it stops working even if a copy was kept somewhere.
 // Revoking either token also revokes the refresh token that goes with it.
 async function revokeGoogleToken(token) {
