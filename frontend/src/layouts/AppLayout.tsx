@@ -1,6 +1,7 @@
 import { ListChecks, SlidersHorizontal, Users } from "lucide-react"
 import { Link, NavLink, Outlet } from "react-router"
 import { Logo } from "@/components/Logo"
+import { NotificationBell } from "@/components/NotificationBell"
 import { TeammateAvatar } from "@/components/TeammateAvatar"
 import { useAppData } from "@/data/store"
 import { cn } from "@/lib/utils"
@@ -25,9 +26,12 @@ export function AppLayout() {
   return (
     <div className="flex min-h-svh flex-col md:flex-row">
       <aside className="flex shrink-0 flex-col gap-6 border-b bg-sidebar px-3 py-4 md:sticky md:top-0 md:h-svh md:w-60 md:border-r md:border-b-0">
-        <Link to="/" className="px-2.5 text-[15px]">
-          <Logo />
-        </Link>
+        <div className="flex items-center justify-between gap-2 pr-1">
+          <Link to="/" className="px-2.5 text-[15px]">
+            <Logo />
+          </Link>
+          <NotificationBell />
+        </div>
 
         <nav aria-label="Main" className="flex gap-1 md:flex-col">
           {NAV.map(({ to, label, icon: Icon }) => (
