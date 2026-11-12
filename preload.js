@@ -3,8 +3,9 @@
 // nothing else. (contextIsolation keeps the page from touching Electron directly.)
 
 const {contextBridge, ipcRenderer} = require("electron");
-
+ 
 contextBridge.exposeInMainWorld("encore", {
 	connectGoogle: () => ipcRenderer.invoke("google:connect"),
 	runTask: (settings, prompt, role) => ipcRenderer.invoke("task:run", settings, prompt, role),
+	encryptKey: (plainKey) => ipcRenderer.invoke("secrets:encrypt", plainKey),
 });
