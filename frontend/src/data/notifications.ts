@@ -1,5 +1,6 @@
 import type { Task } from "./types"
 
+// Claude was used to help write this code
 // Notifications are the tasks that finished (done or failed) since the user last
 // opened the app. Only one timestamp is stored, on this computer, so there is no
 // notifications table to keep in sync.
