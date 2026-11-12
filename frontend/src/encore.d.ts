@@ -15,6 +15,8 @@ export type EncoreApi = {
   // Encrypts a plain API key and returns the string to store. The plain key is
   // never stored, and there is no way for the page to decrypt it again.
   encryptKey: (plainKey: string) => Promise<string>
+  // Asks a provider which models it has (GET /models). apiKey is the ENCRYPTED value.
+  listModels: (settings: { baseUrl: string; apiKey?: string }) => Promise<string[]>
 }
  
 declare global {
