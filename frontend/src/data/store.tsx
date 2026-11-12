@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
-import { toProvider, toTask, toTeammate, toTaskDoc, toTeammateDoc } from "./convert"
+import { toProvider, toTask, toTeammate, toTaskDoc, toTeammateDoc, type TaskDoc } from "./convert"
 import * as db from "./db"
 import { sendPrompt } from "./sendPrompt"
 import type { Provider, Task, Teammate } from "./types"
@@ -11,7 +11,12 @@ import type { Provider, Task, Teammate } from "./types"
 type NewProvider = { name: string; baseUrl: string; apiKey?: string }
 type NewTeammate = Omit<Teammate, "id" | "hue">
 
+// How often to re-check tasks while any of them is still unfinished.
+export const REFRESH_MS = 5_000
+
 type AppData = {
+  now: number // time of the last refresh; pass it to timeAgo so labels stay current
+  refreshing: boolean // true while auto-refresh is on, i.e. some task is pending or running
   providers: Provider[]
   teammates: Teammate[]
   tasks: Task[]
@@ -30,10 +35,16 @@ const isoNow = () => new Date().toISOString()
 const HUES = [210, 25, 290, 150, 340, 60]
 export const nextHue = (teammateCount: number) => HUES[teammateCount % HUES.length]
 
+// Newest first. Databases don't promise any order, so sort here.
+const newestFirst = (docs: TaskDoc[]) =>
+  docs.map(toTask).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+
 export function AppDataProvider({ children }: { children: ReactNode }) {
   const [providers, setProviders] = useState<Provider[]>([])
   const [teammates, setTeammates] = useState<Teammate[]>([])
   const [tasks, setTasks] = useState<Task[]>([])
+  const [now, setNow] = useState(() => Date.now())
+  const refreshing = tasks.some((k) => k.status === "running" || k.status === "pending")
 
   // Subscribe once. Every database change calls these callbacks, which update
   // state, which redraws the pages. The cleanup stops the subscriptions.
@@ -41,15 +52,29 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     const stops = [
       db.watchProviders((docs) => setProviders(docs.map(toProvider))),
       db.watchTeammates((docs) => setTeammates(docs.map(toTeammate))),
-      db.watchTasks((docs) =>
-        // Newest first. Databases don't promise any order, so sort here.
-        setTasks(docs.map(toTask).sort((a, b) => b.createdAt.localeCompare(a.createdAt)))
-      ),
+      db.watchTasks((docs) => setTasks(newestFirst(docs))),
     ]
     return () => stops.forEach((stop) => stop())
   }, [])
 
+  // Claude was used to help write this code
+  // While any task is unfinished, re-read the tasks every 5 seconds so the list and
+  // status badges never go stale, and tick `now` so "2 minutes ago" keeps counting.
+  // The interval stops by itself once every task is done or failed.
+  useEffect(() => {
+    if (!refreshing) return
+    const id = setInterval(() => {
+      setNow(Date.now())
+      db.getTasks()
+        .then((docs) => setTasks(newestFirst(docs)))
+        .catch(console.error) // keep the last list; the next tick tries again
+    }, REFRESH_MS)
+    return () => clearInterval(id)
+  }, [refreshing])
+
   const value: AppData = {
+    now,
+    refreshing,
     providers,
     teammates,
     tasks,

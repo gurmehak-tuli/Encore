@@ -15,7 +15,7 @@ export function TaskDetail() {
   const { taskId } = useParams()
   const { search } = useLocation()
   const navigate = useNavigate()
-  const { tasks, teammates, providers } = useAppData()
+  const { tasks, teammates, providers, now } = useAppData()
 
   const task = tasks.find((k) => k.id === taskId)
   const teammate = teammates.find((t) => t.id === task?.teammateId)
@@ -35,7 +35,7 @@ export function TaskDetail() {
               </div>
               <SheetTitle className="text-lg leading-snug font-semibold tracking-[-0.01em]">{task.prompt}</SheetTitle>
               <SheetDescription className="text-xs">
-                Assigned {timeAgo(task.createdAt)} using <span className="font-mono">{teammate.model}</span>
+                Assigned {timeAgo(task.createdAt, now)} using <span className="font-mono">{teammate.model}</span>
                 {provider && ` on ${provider.name}`}
               </SheetDescription>
             </SheetHeader>
