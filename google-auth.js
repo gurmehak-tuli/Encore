@@ -3,6 +3,7 @@
 
 const http = require("node:http");
 const crypto = require("node:crypto");
+const path = require("node:path");
 
 const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
@@ -24,7 +25,7 @@ function waitForCode(server, expectedState) {
 		server.on("request", (req, res) => {
 			const params = new URL(req.url, "http://127.0.0.1").searchParams;
 			if (!params.has("code") && !params.has("error")) {
-				res.writeHead(404).end(); // e.g. favicon requests
+				res.writeHead(404).end();
 				return;
 			}
 			clearTimeout(timer);
@@ -90,7 +91,7 @@ async function signInWithGoogle(openUrl) {
 		if (!res.ok) {
 			throw new Error(`Google token exchange failed (${res.status}): ${tokens.error_description ?? tokens.error ?? "unknown error"}`);
 		}
-		return tokens; // {access_token, refresh_token, expires_in, id_token, scope, token_type}
+		return tokens;
 	} finally {
 		server.close();
 	}
@@ -105,4 +106,13 @@ function emailFromIdToken(idToken) {
 	}
 }
 
-module.exports = { signInWithGoogle, emailFromIdToken, createPkce, waitForCode };
+// MCP server config for Gmail, authenticated as the signed-in user
+function gmailMcpServer(accessToken) {
+	return {
+		command: process.execPath,
+		args: [path.join(__dirname, "gmail-mcp-server.js")],
+		env: { ELECTRON_RUN_AS_NODE: "1", GMAIL_ACCESS_TOKEN: accessToken },
+	};
+}
+
+module.exports = { signInWithGoogle, emailFromIdToken, gmailMcpServer, createPkce, waitForCode };
