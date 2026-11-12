@@ -19,9 +19,12 @@ type AppData = {
   removeProvider: (id: string) => Promise<void>
   addTeammate: (input: NewTeammate) => Promise<Teammate>
   addTask: (teammateId: string, prompt: string) => Promise<Task>
+  retryTask: (taskId: string) => Promise<void>
 }
 
 const AppDataContext = createContext<AppData | null>(null)
+
+const isoNow = () => new Date().toISOString()
 
 // Avatar hues handed out in order, spaced so neighbours never look alike.
 const HUES = [210, 25, 290, 150, 340, 60]
@@ -75,46 +78,58 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     },
 
     addTask: async (teammateId, prompt) => {
-      // Look these up now, before any await, so we use the data as it is at submit time.
-      const teammate = teammates.find((t) => t.id === teammateId)
-      const provider = providers.find((p) => p.id === teammate?.providerId)
-
       const task: Task = {
         id: crypto.randomUUID(),
         teammateId,
         prompt,
         status: "pending",
-        createdAt: new Date().toISOString(),
+        createdAt: isoNow(),
       }
       await db.insertTask(toTaskDoc(task))
-
-      // Run the task in the background. We deliberately do not await it:
-      // a local model can take up to two minutes and the form shouldn't freeze.
-      // The live query moves the task between the groups on the Tasks page.
-      void (async () => {
-        try {
-          if (!teammate || !provider) {
-            throw new Error("This teammate's provider no longer exists. Choose another one in Teammates.")
-          }
-          await db.updateTask(task.id, { status: "running" })
-          const apiKey = await db.getProviderApiKey(provider.id)
-          const settings = { baseUrl: provider.baseUrl, apiKey, model: teammate.model }
-          // In Electron the main process runs the task, so it can use connected accounts (Gmail).
-          const output = window.encore
-            ? await window.encore.runTask(settings, prompt, teammate.role)
-            : await sendPrompt({ ...settings, role: teammate.role }, prompt)
-          await db.updateTask(task.id, { status: "done", output, finished_at: new Date().toISOString() })
-        } catch (err) {
-          await db.updateTask(task.id, {
-            status: "failed",
-            error: err instanceof Error ? err.message : String(err),
-            finished_at: new Date().toISOString(),
-          })
-        }
-      })().catch(console.error) // last resort: the database write itself failed
-
+      runInBackground(task)
       return task
     },
+
+    // Resubmits a failed task. It keeps its place in the list and runs with the
+    // teammate's current model, so fixing the settings and retrying just works.
+    retryTask: async (taskId) => {
+      const task = tasks.find((k) => k.id === taskId)
+      if (!task) throw new Error("This task no longer exists.")
+      if (task.status !== "failed") return // already retried, avoid running it twice
+      await db.updateTask(task.id, { status: "pending", error: undefined, output: undefined, finished_at: undefined })
+      runInBackground(task)
+    },
+  }
+
+  // Runs a task in the background. We deliberately do not await it:
+  // a local model can take up to two minutes and the form shouldn't freeze.
+  // The live query moves the task between the groups on the Tasks page.
+  function runInBackground(task: Task) {
+    // Look these up now, before any await, so we use the data as it is at submit time.
+    const teammate = teammates.find((t) => t.id === task.teammateId)
+    const provider = providers.find((p) => p.id === teammate?.providerId)
+
+    void (async () => {
+      try {
+        if (!teammate || !provider) {
+          throw new Error("This teammate's provider no longer exists. Choose another one in Teammates.")
+        }
+        await db.updateTask(task.id, { status: "running" })
+        const apiKey = await db.getProviderApiKey(provider.id)
+        const settings = { baseUrl: provider.baseUrl, apiKey, model: teammate.model }
+        // In Electron the main process runs the task, so it can use connected accounts (Gmail).
+        const output = window.encore
+          ? await window.encore.runTask(settings, task.prompt, teammate.role)
+          : await sendPrompt({ ...settings, role: teammate.role }, task.prompt)
+        await db.updateTask(task.id, { status: "done", output, finished_at: isoNow() })
+      } catch (err) {
+        await db.updateTask(task.id, {
+          status: "failed",
+          error: err instanceof Error ? err.message : String(err),
+          finished_at: isoNow(),
+        })
+      }
+    })().catch(console.error) // last resort: the database write itself failed
   }
 
   return <AppDataContext.Provider value={value}>{children}</AppDataContext.Provider>
