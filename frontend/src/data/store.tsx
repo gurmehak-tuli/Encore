@@ -101,6 +101,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     },
   }
 
+  // Claude was used to help write this code
   // Runs a task in the background. We deliberately do not await it:
   // a local model can take up to two minutes and the form shouldn't freeze.
   // The live query moves the task between the groups on the Tasks page.
