@@ -69,7 +69,7 @@ function summary(tasks: Task[], teammates: Teammate[]) {
 
 // US01 + US02: assign tasks, then see each teammate's tasks and their status.
 export function TasksPage() {
-  const { teammates, tasks } = useAppData()
+  const { teammates, tasks, refreshing } = useAppData()
   const [params, setParams] = useSearchParams()
   const focusId = params.get("teammate")
   const focused = teammates.find((t) => t.id === focusId)
@@ -138,7 +138,15 @@ export function TasksPage() {
       <div className="space-y-8">
         {visible.length > 0 && (
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-sm font-medium text-muted-foreground">Tasks</h2>
+            <h2 className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+              Tasks
+              {refreshing && (
+                <span className="inline-flex items-center gap-1.5 text-xs font-normal" title="Updates every 5 seconds while a task is running">
+                  <StatusDot status="running" />
+                  Live
+                </span>
+              )}
+            </h2>
             <GroupToggle value={groupBy} onChange={(g) => setParam("group", g === "teammate" ? g : null)} />
           </div>
         )}
@@ -266,6 +274,7 @@ function GroupToggle({ value, onChange }: { value: GroupBy; onChange: (value: Gr
 
 function TaskRow({ task, teammate, showTeammate }: { task: Task; teammate?: Teammate; showTeammate: boolean }) {
   const { search } = useLocation()
+  const { now } = useAppData()
   return (
     <li>
       <Link
@@ -282,7 +291,7 @@ function TaskRow({ task, teammate, showTeammate }: { task: Task; teammate?: Team
         {showTeammate && <span className="hidden text-xs text-muted-foreground sm:inline">{teammate?.name}</span>}
         <StatusBadge status={task.status} className="w-18 shrink-0" />
         <span className="hidden w-24 text-right text-xs sm:inline whitespace-nowrap text-muted-foreground">
-          {timeAgo(task.finishedAt ?? task.createdAt)}
+          {timeAgo(task.finishedAt ?? task.createdAt, now)}
         </span>
         <ChevronRight className="size-4 text-muted-foreground/50 transition-transform group-hover:translate-x-0.5" />
       </Link>
