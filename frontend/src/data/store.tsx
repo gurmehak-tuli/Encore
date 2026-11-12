@@ -98,7 +98,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
           }
           await db.updateTask(task.id, { status: "running" })
           const apiKey = await db.getProviderApiKey(provider.id)
-          const output = await sendPrompt({ baseUrl: provider.baseUrl, apiKey, model: teammate.model }, prompt)
+          const output = await sendPrompt({ baseUrl: provider.baseUrl, apiKey, model: teammate.model, role: teammate.role }, prompt)
           await db.updateTask(task.id, { status: "done", output, finished_at: new Date().toISOString() })
         } catch (err) {
           await db.updateTask(task.id, {
