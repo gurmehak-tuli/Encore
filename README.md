@@ -16,6 +16,13 @@ Then run with:
 npm start
 ```
 
+Run the frontend component tests with:
+
+```sh
+cd frontend
+npm test
+```
+
 ## Project Structure
 
 ```sh
