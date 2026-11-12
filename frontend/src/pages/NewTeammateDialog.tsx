@@ -1,5 +1,5 @@
-import { Plus } from "lucide-react"
-import { useState, type FormEvent } from "react"
+import { LoaderCircle, Plus } from "lucide-react"
+import { useEffect, useState, type FormEvent } from "react"
 import { Link } from "react-router"
 import { toast } from "sonner"
 import { TeammateAvatar } from "@/components/TeammateAvatar"
@@ -17,24 +17,55 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import { listProviderModels } from "@/data/listModels"
 import { suggestedModels } from "@/data/providers"
 import { nextHue, useAppData } from "@/data/store"
+import type { Provider } from "@/data/types"
 
 const OTHER = "__other__"
 
-// US03: create a teammate with a name and role. US11: pick its model from a dropdown.
+type ModelList = { providerId: string; models: string[]; error?: string }
+
+// Loads the models a provider offers while the dialog is open. During a load, `list`
+// may still belong to the previous provider, so it is only used when the ids match.
+function useProviderModels(provider: Provider | undefined, enabled: boolean) {
+  const [list, setList] = useState<ModelList>()
+
+  useEffect(() => {
+    if (!provider || !enabled) return
+    let cancelled = false
+    const providerId = provider.id
+    listProviderModels(provider)
+      .then((models) => !cancelled && setList({ providerId, models }))
+      .catch((err) => !cancelled && setList({ providerId, models: [], error: err instanceof Error ? err.message : String(err) }))
+    return () => {
+      cancelled = true
+    }
+  }, [provider, enabled])
+
+  const current = list?.providerId === provider?.id ? list : undefined
+  return { loading: Boolean(provider && enabled && !current), models: current?.models ?? [], error: current?.error }
+}
+
+// US03: create a teammate with a name and role. US11: pick its model from a dropdown
+// that lists the models the chosen provider (from Settings > Models) actually has.
 export function NewTeammateDialog() {
   const { providers, teammates, addTeammate } = useAppData()
   const [open, setOpen] = useState(false)
   const [name, setName] = useState("")
   const [role, setRole] = useState("")
-  const [providerId, setProviderId] = useState<string | null>(providers[0]?.id ?? null)
+  const [chosenProviderId, setProviderId] = useState<string | null>(null)
+  // Default to the first provider. Providers load after the first render, so this can't go in useState.
+  const providerId = chosenProviderId ?? providers[0]?.id ?? null
   const [modelChoice, setModelChoice] = useState<string | null>(null)
   const [customModel, setCustomModel] = useState("")
 
   const provider = providers.find((p) => p.id === providerId)
-  const suggestions = provider ? suggestedModels(provider.baseUrl) : []
-  const typingModel = suggestions.length === 0 || modelChoice === OTHER
+  const live = useProviderModels(provider, open)
+  // Prefer the provider's real list. If it can't be reached, fall back to the known names for that provider.
+  const usingLive = live.models.length > 0
+  const suggestions = usingLive ? live.models : provider && !live.loading ? suggestedModels(provider.baseUrl) : []
+  const typingModel = !live.loading && (suggestions.length === 0 || modelChoice === OTHER)
   const model = (typingModel ? customModel : modelChoice ?? "").trim()
   const nameTaken = teammates.some((t) => t.name.toLowerCase() === name.trim().toLowerCase())
   const canSave = name.trim() && !nameTaken && role.trim() && provider && model
@@ -133,7 +164,13 @@ export function NewTeammateDialog() {
 
               <div className="space-y-1.5">
                 <Label htmlFor={typingModel ? "tm-model" : undefined}>Model</Label>
-                {suggestions.length > 0 && (
+                {live.loading && (
+                  <p className="flex h-8 items-center gap-2 text-xs text-muted-foreground">
+                    <LoaderCircle className="size-3.5 motion-safe:animate-spin" />
+                    Loading models…
+                  </p>
+                )}
+                {!live.loading && suggestions.length > 0 && (
                   <Select
                     value={modelChoice}
                     onValueChange={(v) => setModelChoice(v as string | null)}
@@ -142,7 +179,7 @@ export function NewTeammateDialog() {
                     <SelectTrigger className="w-full font-mono text-xs" aria-label="Model">
                       <SelectValue placeholder="Choose" />
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent className="max-h-72 min-w-72">
                       {suggestions.map((m) => (
                         <SelectItem key={m} value={m} className="font-mono text-xs">
                           {m}
@@ -161,6 +198,13 @@ export function NewTeammateDialog() {
                     className="font-mono text-xs"
                     autoComplete="off"
                   />
+                )}
+                {!live.loading && live.error && (
+                  <p className="text-xs text-muted-foreground">
+                    {suggestions.length > 0
+                      ? "Couldn't reach this provider, so these are suggestions."
+                      : "Couldn't reach this provider. Type the model name."}
+                  </p>
                 )}
               </div>
             </div>

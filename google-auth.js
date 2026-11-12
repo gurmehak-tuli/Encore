@@ -7,6 +7,7 @@ const path = require("node:path");
 
 const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
+const REVOKE_URL = "https://oauth2.googleapis.com/revoke";
 const SCOPES = ["openid", "email", "https://www.googleapis.com/auth/gmail.readonly"];
 const TIMEOUT_MS = 5 * 60_000;
 
@@ -106,6 +107,19 @@ function emailFromIdToken(idToken) {
 	}
 }
 
+// Claude was used to help write this code
+// Tells Google to cancel the token, so it stops working even if a copy was kept somewhere.
+// Revoking either token also revokes the refresh token that goes with it.
+async function revokeGoogleToken(token) {
+	const res = await fetch(REVOKE_URL, {
+		method: "POST",
+		headers: { "Content-Type": "application/x-www-form-urlencoded" },
+		body: new URLSearchParams({ token }),
+	});
+	// 400 means the token was already expired or revoked, which is what we want anyway.
+	if (!res.ok && res.status !== 400) throw new Error(`Google could not revoke the token (${res.status}).`);
+}
+
 // MCP server config for Gmail, authenticated as the signed-in user
 function gmailMcpServer(accessToken) {
 	return {
@@ -115,4 +129,4 @@ function gmailMcpServer(accessToken) {
 	};
 }
 
-module.exports = { signInWithGoogle, emailFromIdToken, gmailMcpServer, createPkce, waitForCode };
+module.exports = { signInWithGoogle, revokeGoogleToken, emailFromIdToken, gmailMcpServer, createPkce, waitForCode };

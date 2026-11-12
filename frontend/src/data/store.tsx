@@ -57,6 +57,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     return () => stops.forEach((stop) => stop())
   }, [])
 
+  // Claude was used to help write this code
   // While any task is unfinished, re-read the tasks every 5 seconds so the list and
   // status badges never go stale, and tick `now` so "2 minutes ago" keeps counting.
   // The interval stops by itself once every task is done or failed.
@@ -125,6 +126,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     },
   }
 
+  // Claude was used to help write this code
   // Runs a task in the background. We deliberately do not await it:
   // a local model can take up to two minutes and the form shouldn't freeze.
   // The live query moves the task between the groups on the Tasks page.

@@ -1,6 +1,6 @@
-import { Eye, EyeOff, KeyRound, Monitor, Moon, Sun, Trash2 } from "lucide-react"
+import { Eye, EyeOff, KeyRound, Monitor, Moon, Sun, Trash2, Unplug } from "lucide-react"
 import { useTheme } from "next-themes"
-import { useState, type FormEvent } from "react"
+import { useEffect, useState, type FormEvent } from "react"
 import { toast } from "sonner"
 import { PageHeader } from "@/components/PageHeader"
 import { Button } from "@/components/ui/button"
@@ -36,13 +36,23 @@ function Section({ title, description, children }: { title: string; description:
 }
 
 // US05: connect a Google account so teammates can read Gmail. Only shown in the Electron app.
-// shortcut: status lives in this component and resets on restart, like the token in ipc.js; card 4 persists both.
+// The status comes from the main process, which holds the token, so it is right when this page opens.
 function AccountsSection() {
-  const [email, setEmail] = useState<string>()
-  const [connecting, setConnecting] = useState(false)
+  const [email, setEmail] = useState<string | null>()
+  const [busy, setBusy] = useState<"connecting" | "disconnecting">()
+
+  useEffect(() => {
+    let cancelled = false
+    window.encore!.googleStatus()
+      .then((account) => !cancelled && setEmail(account?.email ?? null))
+      .catch(() => !cancelled && setEmail(null))
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   async function connect() {
-    setConnecting(true)
+    setBusy("connecting")
     try {
       const account = await window.encore!.connectGoogle()
       setEmail(account.email)
@@ -50,20 +60,49 @@ function AccountsSection() {
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err))
     } finally {
-      setConnecting(false)
+      setBusy(undefined)
     }
   }
 
+  async function disconnect() {
+    setBusy("disconnecting")
+    try {
+      await window.encore!.disconnectGoogle()
+      toast.success(email ? `Disconnected ${email}` : "Disconnected Google")
+      setEmail(null)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err))
+    } finally {
+      setBusy(undefined)
+    }
+  }
+
+  const connected = Boolean(email)
+
   return (
     <Section title="Accounts" description="Let teammates use your accounts. Encore only asks for read access to Gmail.">
-      <div className="flex items-center gap-4 rounded-xl border bg-card px-4 py-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border bg-card px-4 py-3">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium">Google</p>
-          <p className="truncate text-xs text-muted-foreground">{email ? `Connected as ${email}` : "Not connected"}</p>
+          <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+            <span
+              aria-hidden="true"
+              className={cn("size-1.5 shrink-0 rounded-full", connected ? "bg-status-done" : "bg-muted-foreground/40")}
+            />
+            {email === undefined ? "Checking…" : connected ? `Connected as ${email}` : "Not connected"}
+          </p>
         </div>
-        <Button variant="outline" onClick={connect} disabled={connecting}>
-          {connecting ? "Waiting for browser…" : email ? "Reconnect" : "Connect Google"}
-        </Button>
+        <div className="flex gap-2">
+          {connected && (
+            <Button variant="ghost" onClick={disconnect} disabled={Boolean(busy)}>
+              <Unplug />
+              {busy === "disconnecting" ? "Disconnecting…" : "Disconnect"}
+            </Button>
+          )}
+          <Button variant="outline" onClick={connect} disabled={Boolean(busy) || email === undefined}>
+            {busy === "connecting" ? "Waiting for browser…" : connected ? "Reconnect" : "Connect Google"}
+          </Button>
+        </div>
       </div>
     </Section>
   )
