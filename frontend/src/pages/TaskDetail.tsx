@@ -1,4 +1,5 @@
-import { Copy, LoaderCircle } from "lucide-react"
+import { Copy, LoaderCircle, RotateCw } from "lucide-react"
+import { useState } from "react"
 import { Link, useLocation, useNavigate, useParams } from "react-router"
 import { toast } from "sonner"
 import { StatusBadge } from "@/components/StatusBadge"
@@ -53,6 +54,21 @@ export function TaskDetail() {
 }
 
 function TaskResult({ task, teammate }: { task: Task; teammate: Teammate }) {
+  const { retryTask } = useAppData()
+  const [retrying, setRetrying] = useState(false)
+
+  async function retry() {
+    setRetrying(true)
+    try {
+      await retryTask(task.id)
+      toast.success(`Sent it back to ${teammate.name}`)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't retry the task. Try again.")
+    } finally {
+      setRetrying(false)
+    }
+  }
+
   if (task.status === "pending") {
     return <p className="text-sm text-muted-foreground">Waiting for {teammate.name} to start. Results show up here.</p>
   }
@@ -69,9 +85,15 @@ function TaskResult({ task, teammate }: { task: Task; teammate: Teammate }) {
       <div className="space-y-3 rounded-xl border border-status-failed/30 bg-status-failed/5 p-4 text-sm">
         <p className="font-medium text-status-failed">This task didn't finish</p>
         <p className="text-foreground/80">{task.error || "No error message was returned. Check the model settings and try again."}</p>
-        <Button variant="outline" size="sm" render={<Link to="/app/settings" />}>
-          Open settings
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" onClick={retry} disabled={retrying}>
+            <RotateCw className={retrying ? "motion-safe:animate-spin" : undefined} />
+            {retrying ? "Retrying…" : "Retry"}
+          </Button>
+          <Button variant="outline" size="sm" nativeButton={false} render={<Link to="/app/settings" />}>
+            Open settings
+          </Button>
+        </div>
       </div>
     )
   }

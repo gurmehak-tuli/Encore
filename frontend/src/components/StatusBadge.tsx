@@ -1,3 +1,4 @@
+import { CircleAlert } from "lucide-react"
 import type { TaskStatus } from "@/data/types"
 import { cn } from "@/lib/utils"
 
@@ -34,6 +35,20 @@ export function StatusDot({ status, className }: { status: TaskStatus; className
 }
 
 export function StatusBadge({ status, className }: { status: TaskStatus; className?: string }) {
+  // Failed stands out from the rest: a tinted pill with an icon, so it is clear without relying on colour.
+  if (status === "failed") {
+    return (
+      <span
+        className={cn(
+          "inline-flex w-fit items-center gap-1 rounded-full bg-status-failed/10 px-2 py-0.5 text-xs font-medium text-status-failed ring-1 ring-status-failed/25 ring-inset",
+          className
+        )}
+      >
+        <CircleAlert className="size-3.5 shrink-0" aria-hidden="true" />
+        {STATUS_LABEL.failed}
+      </span>
+    )
+  }
   return (
     <span className={cn("inline-flex items-center gap-1.5 text-xs font-medium", TEXT[status], className)}>
       <StatusDot status={status} />
