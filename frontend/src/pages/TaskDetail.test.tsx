@@ -6,6 +6,7 @@ import { useAppData } from "@/data/store"
 import { TaskDetail } from "@/pages/TaskDetail"
 import { doneTask, failedTask, fakeAppData, pendingTask, provider, runningTask, writer } from "@/test/fakeData"
 
+// Claude was used to help write this code
 vi.mock("@/data/store", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/data/store")>()),
   useAppData: vi.fn(),

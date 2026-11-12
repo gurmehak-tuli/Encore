@@ -2,6 +2,7 @@ import { vi } from "vitest"
 import type { useAppData } from "@/data/store"
 import type { Provider, Task, Teammate } from "@/data/types"
 
+// Claude was used to help write this code
 // Small, fixed data for component tests. Pages only read data through useAppData(),
 // so tests mock that one hook with fakeAppData() instead of using the database.
 
