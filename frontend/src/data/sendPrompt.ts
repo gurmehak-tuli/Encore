@@ -45,6 +45,10 @@ export async function sendPrompt(settings: ModelSettings, prompt: string, timeou
     if (res.status === 401 || res.status === 403) {
       throw new Error(`API key was rejected (${res.status}): ${detail}`)
     }
+    if (res.status === 429) {
+      const retry = res.headers.get("retry-after")
+      throw new Error(`Rate limit reached (429). ${retry ? `Try again in ${retry}s` : "Wait a minute and retry"}: ${detail}`)
+    }
     if (res.status === 404) {
       throw new Error(`Not found (404). Check the base URL and model name "${settings.model}": ${detail}`)
     }
