@@ -1,4 +1,4 @@
-import { LoaderCircle, Plus } from "lucide-react"
+import { LoaderCircle, Pencil, Plus } from "lucide-react"
 import { useEffect, useState, type FormEvent } from "react"
 import { Link } from "react-router"
 import { toast } from "sonner"
@@ -20,7 +20,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { listProviderModels } from "@/data/listModels"
 import { suggestedModels } from "@/data/providers"
 import { nextHue, useAppData } from "@/data/store"
-import type { Provider } from "@/data/types"
+import type { Provider, Teammate } from "@/data/types"
 
 const OTHER = "__other__"
 
@@ -50,8 +50,9 @@ function useProviderModels(provider: Provider | undefined, enabled: boolean) {
 
 // US03: create a teammate with a name and role. US11: pick its model from a dropdown
 // that lists the models the chosen provider (from Settings > Models) actually has.
-export function NewTeammateDialog() {
-  const { providers, teammates, addTeammate } = useAppData()
+// Pass a teammate to edit it instead.
+export function NewTeammateDialog({ teammate }: { teammate?: Teammate }) {
+  const { providers, teammates, addTeammate, updateTeammate } = useAppData()
   const [open, setOpen] = useState(false)
   const [name, setName] = useState("")
   const [role, setRole] = useState("")
@@ -68,8 +69,10 @@ export function NewTeammateDialog() {
   const suggestions = usingLive ? live.models : provider && !live.loading ? suggestedModels(provider.baseUrl) : []
   const typingModel = !live.loading && (suggestions.length === 0 || modelChoice === OTHER)
   const model = (typingModel ? customModel : modelChoice ?? "").trim()
-  const nameTaken = teammates.some((t) => t.name.toLowerCase() === name.trim().toLowerCase())
+  const nameTaken = teammates.some((t) => t.id !== teammate?.id && t.name.toLowerCase() === name.trim().toLowerCase())
   const canSave = name.trim() && !nameTaken && role.trim() && provider && model
+
+  const formId = teammate ? `edit-teammate-${teammate.id}` : "new-teammate"
 
   function reset() {
     setName("")
@@ -78,12 +81,29 @@ export function NewTeammateDialog() {
     setCustomModel("")
   }
 
+  function openChange(next: boolean) {
+    if (next && teammate) {
+      setName(teammate.name)
+      setRole(teammate.role)
+      setProviderId(teammate.providerId)
+      setModelChoice(OTHER)
+      setCustomModel(teammate.model)
+    }
+    setOpen(next)
+  }
+
  async function save(e: FormEvent) {
   e.preventDefault()
   if (!canSave) return
+  const input = { name: name.trim(), role: role.trim(), providerId: provider.id, model }
   try {
-    const created = await addTeammate({ name: name.trim(), role: role.trim(), providerId: provider.id, model })
-    toast.success(`${created.name} is ready for tasks`)
+    if (teammate) {
+      await updateTeammate(teammate.id, input)
+      toast.success(`Saved ${input.name}`)
+    } else {
+      await addTeammate(input)
+      toast.success(`${input.name} is ready for tasks`)
+    }
     reset()
     setOpen(false)
   } catch {
@@ -92,20 +112,26 @@ export function NewTeammateDialog() {
 }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button />}>
-        <Plus />
-        New teammate
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={openChange}>
+      {teammate ? (
+        <DialogTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`Edit ${teammate.name}`} />}>
+          <Pencil />
+        </DialogTrigger>
+      ) : (
+        <DialogTrigger render={<Button />}>
+          <Plus />
+          New teammate
+        </DialogTrigger>
+      )}
       <DialogContent className="gap-5 p-6 sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-lg">New teammate</DialogTitle>
+          <DialogTitle className="text-lg">{teammate ? "Edit teammate" : "New teammate"}</DialogTitle>
           <DialogDescription>Give it a name, say what it's good at, and choose the model it runs on.</DialogDescription>
         </DialogHeader>
 
-        <form id="new-teammate" onSubmit={save} className="space-y-4">
+        <form id={formId} onSubmit={save} className="space-y-4">
           <div className="flex items-start gap-3">
-            <TeammateAvatar teammate={{ name: name || "?", hue: nextHue(teammates.length) }} size="lg" className="mt-6" />
+            <TeammateAvatar teammate={{ name: name || "?", hue: teammate?.hue ?? nextHue(teammates.length) }} size="lg" className="mt-6" />
             <div className="flex-1 space-y-1.5">
               <Label htmlFor="tm-name">Name</Label>
               <Input
@@ -213,8 +239,8 @@ export function NewTeammateDialog() {
         </form>
 
         <DialogFooter>
-          <Button type="submit" form="new-teammate" disabled={!canSave}>
-            Create teammate
+          <Button type="submit" form={formId} disabled={!canSave}>
+            {teammate ? "Save changes" : "Create teammate"}
           </Button>
         </DialogFooter>
       </DialogContent>
