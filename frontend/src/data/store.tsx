@@ -23,6 +23,8 @@ type AppData = {
   addProvider: (input: NewProvider) => Promise<Provider>
   removeProvider: (id: string) => Promise<void>
   addTeammate: (input: NewTeammate) => Promise<Teammate>
+  updateTeammate: (id: string, input: NewTeammate) => Promise<void>
+  removeTeammate: (id: string) => Promise<void>
   addTask: (teammateId: string, prompt: string) => Promise<Task>
   retryTask: (taskId: string) => Promise<void>
   saveScript: (taskId: string) => Promise<void>
@@ -54,7 +56,10 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     const stops = [
       db.watchProviders((docs) => setProviders(docs.map(toProvider))),
       db.watchTeammates((docs) => setTeammates(docs.map(toTeammate))),
-      db.watchTasks((docs) => setTasks(newestFirst(docs))),
+      db.watchTasks((docs) => {
+        setTasks(newestFirst(docs))
+        setNow(Date.now())
+      }),
     ]
     return () => stops.forEach((stop) => stop())
   }, [])
@@ -63,6 +68,11 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   // While any task is unfinished, re-read the tasks every 5 seconds so the list and
   // status badges never go stale, and tick `now` so "2 minutes ago" keeps counting.
   // The interval stops by itself once every task is done or failed.
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 30_000)
+    return () => clearInterval(id)
+  }, [])
+
   useEffect(() => {
     if (!refreshing) return
     const id = setInterval(() => {
@@ -83,14 +93,10 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
     addProvider: async ({ name, baseUrl, apiKey }) => {
       const provider: Provider = { id: crypto.randomUUID(), name, baseUrl, hasKey: Boolean(apiKey) }
-      // TODO(encryption): hand apiKey to the save handler (Electron main process),
-      // store only the encrypted result, never the plain key.
-      await db.insertProvider({
-        id: provider.id,
-        name,
-        base_url: baseUrl,
-        enc_api_key: apiKey ? "TODO-encrypted-key" : undefined,
-      })
+      // Only the encrypted key is stored. Encryption needs the Electron main process.
+      if (apiKey && !window.encore) throw new Error("API keys can only be saved in the desktop app.")
+      const enc_api_key = apiKey ? await window.encore!.encryptKey(apiKey) : undefined
+      await db.insertProvider({ id: provider.id, name, base_url: baseUrl, enc_api_key })
       return provider
     },
 
@@ -102,6 +108,18 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       const teammate: Teammate = { ...input, id: crypto.randomUUID(), hue: nextHue(teammates.length) }
       await db.insertTeammate(toTeammateDoc(teammate))
       return teammate
+    },
+
+    updateTeammate: async (id, input) => {
+      const teammate = teammates.find((t) => t.id === id)
+      if (!teammate) throw new Error("This teammate no longer exists.")
+      await db.updateTeammate(id, toTeammateDoc({ ...teammate, ...input }))
+    },
+
+    // Also deletes the teammate's tasks, which can't be shown without it.
+    removeTeammate: async (id) => {
+      await Promise.all(tasks.filter((k) => k.teammateId === id).map((k) => db.deleteTask(k.id)))
+      await db.deleteTeammate(id)
     },
 
     addTask: async (teammateId, prompt) => {
@@ -185,7 +203,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       } catch (err) {
         await db.updateTask(task.id, {
           status: "failed",
-          error: err instanceof Error ? err.message : String(err),
+          error: errorMessage(err),
           finished_at: isoNow(),
         })
       }
@@ -194,6 +212,10 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
   return <AppDataContext.Provider value={value}>{children}</AppDataContext.Provider>
 }
+
+// Electron adds "Error invoking remote method 'task:run': Error: " to errors from the main process.
+const errorMessage = (err: unknown) =>
+  (err instanceof Error ? err.message : String(err)).replace(/^Error invoking remote method '[^']+': (Error: )?/, "")
 
 export function useAppData() {
   const data = useContext(AppDataContext)
