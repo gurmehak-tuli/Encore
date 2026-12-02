@@ -1,4 +1,4 @@
-import { ChevronRight, X } from "lucide-react"
+import { ChevronRight, ScrollText, X } from "lucide-react"
 import { useState, type CSSProperties, type ReactNode } from "react"
 import { Link, Outlet, useLocation, useSearchParams } from "react-router"
 import { StatusBadge, StatusDot } from "@/components/StatusBadge"
@@ -286,6 +286,12 @@ function TaskRow({ task, teammate, showTeammate }: { task: Task; teammate?: Team
           <span className="block truncate text-sm">{task.prompt}</span>
           {task.status === "failed" && task.error && (
             <span className="block truncate text-xs text-status-failed">{task.error}</span>
+          )}
+          {(task.savedScript || task.fromScriptId) && (
+            <span className="flex items-center gap-1 text-xs text-status-done">
+              <ScrollText className="size-3.5" aria-hidden="true" />
+              {task.savedScript ? "Saved script" : "Ran from a saved script"}
+            </span>
           )}
         </span>
         {showTeammate && <span className="hidden text-xs text-muted-foreground sm:inline">{teammate?.name}</span>}

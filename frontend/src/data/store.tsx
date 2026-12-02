@@ -25,6 +25,8 @@ type AppData = {
   addTeammate: (input: NewTeammate) => Promise<Teammate>
   addTask: (teammateId: string, prompt: string) => Promise<Task>
   retryTask: (taskId: string) => Promise<void>
+  saveScript: (taskId: string) => Promise<void>
+  runScript: (scriptTaskId: string, teammateId: string) => Promise<Task>
 }
 
 const AppDataContext = createContext<AppData | null>(null)
@@ -124,6 +126,27 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       await db.updateTask(task.id, { status: "pending", error: undefined, output: undefined, finished_at: undefined })
       runInBackground(task)
     },
+
+    saveScript: async (taskId) => {
+      await db.updateTask(taskId, { saved_script: true })
+    },
+
+    // Runs a saved script's steps again as a new task, on any teammate's model.
+    runScript: async (scriptTaskId, teammateId) => {
+      const script = tasks.find((k) => k.id === scriptTaskId)
+      if (!script) throw new Error("This script no longer exists.")
+      const task: Task = {
+        id: crypto.randomUUID(),
+        teammateId,
+        prompt: script.prompt,
+        status: "pending",
+        createdAt: isoNow(),
+        fromScriptId: script.id,
+      }
+      await db.insertTask(toTaskDoc(task))
+      runInBackground(task)
+      return task
+    },
   }
 
   // Claude was used to help write this code
@@ -134,6 +157,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     // Look these up now, before any await, so we use the data as it is at submit time.
     const teammate = teammates.find((t) => t.id === task.teammateId)
     const provider = providers.find((p) => p.id === teammate?.providerId)
+    const scriptSteps = tasks.find((k) => k.id === task.fromScriptId)?.steps
 
     void (async () => {
       try {
@@ -143,11 +167,21 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         await db.updateTask(task.id, { status: "running" })
         const apiKey = await db.getProviderApiKey(provider.id)
         const settings = { baseUrl: provider.baseUrl, apiKey, model: teammate.model }
+        if (task.fromScriptId && (!scriptSteps || !window.encore)) {
+          throw new Error("This saved script can't run. It may have been removed, and scripts only run in the desktop app.")
+        }
         // In Electron the main process runs the task, so it can use connected accounts (Gmail).
-        const output = window.encore
-          ? await window.encore.runTask(settings, task.prompt, teammate.role)
-          : await sendPrompt({ ...settings, role: teammate.role }, task.prompt)
-        await db.updateTask(task.id, { status: "done", output, finished_at: isoNow() })
+        const run = window.encore
+          ? await window.encore.runTask(settings, task.prompt, teammate.role, scriptSteps)
+          : { output: await sendPrompt({ ...settings, role: teammate.role }, task.prompt), steps: [], modelCalls: 1, tokens: 0 }
+        await db.updateTask(task.id, {
+          status: "done",
+          output: run.output,
+          steps: run.steps,
+          model_calls: run.modelCalls,
+          tokens: run.tokens,
+          finished_at: isoNow(),
+        })
       } catch (err) {
         await db.updateTask(task.id, {
           status: "failed",

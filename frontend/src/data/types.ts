@@ -28,4 +28,15 @@ export type Task = {
   finishedAt?: string
   output?: string
   error?: string
+  steps?: Step[] // the tool calls the agent made
+  modelCalls?: number
+  tokens?: number
+  savedScript?: boolean
+  fromScriptId?: string // the saved task whose steps this run replayed
+}
+
+export type Step = {
+  tool: string
+  args: Record<string, unknown>
+  result: string
 }
