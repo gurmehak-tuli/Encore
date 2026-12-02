@@ -24,6 +24,12 @@ export interface Task {
     status: TaskStatus;
     created_at: Date;
     error_message: string | null;
+    error?: string
+    steps?: string
+    model_calls?: number
+    tokens?: string
+    saved_script?: string,
+    from_script_id?: string
 }
 
 export interface Log {

@@ -109,6 +109,15 @@ export async function initDB(db: RxDatabase) {
 					error_message: {
 						type: "string",
 					},
+					steps: {
+						type: "string",
+					},
+					model_calls: { type: "number" },
+					tokens: {
+						type: "number"
+					},
+					saved_script: { type: "string" },
+					from_script_id: { type: "string" },
 				},
 				required: ["id", "prompt", "teammateId", "response", "status", "created_at"],
 			},
@@ -198,6 +207,11 @@ export async function insertTask(db: RxDatabase, t: Task) {
 		status: t.status,
 		created_at: t.created_at,
 		error_message: t.error_message,
+		steps: t.steps,
+		model_calls: t.model_calls,
+		tokens: t.tokens,
+		saved_script: t.saved_script,
+		from_script_id: t.from_script_id,
 	});
 }
 
@@ -287,6 +301,11 @@ export async function updateTask(db: RxDatabase, t: Task) {
 		status: t.status,
 		created_at: t.created_at,
 		error_message: t.error_message,
+		steps: t.steps,
+		model_calls: t.model_calls,
+		tokens: t.tokens,
+		saved_script: t.saved_script,
+		from_script_id: t.from_script_id,
 	})
 }
 
