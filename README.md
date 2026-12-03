@@ -16,10 +16,11 @@ You need:
    cd Encore
    ```
 
-2. Install the dependencies:
+2. Install the dependencies. The app and the frontend each have their own, so install both:
 
    ```sh
    npm install
+   npm install --prefix frontend
    ```
 
 3. Create your `.env` file from the example:
