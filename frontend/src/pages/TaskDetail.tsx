@@ -1,4 +1,4 @@
-import { Copy, LoaderCircle, Play, RotateCw, Save, ScrollText } from "lucide-react"
+import { Copy, LoaderCircle, Play, RotateCw, Save, ScrollText, X } from "lucide-react"
 import { useState } from "react"
 import { Link, useLocation, useNavigate, useParams } from "react-router"
 import { toast } from "sonner"
@@ -55,8 +55,9 @@ export function TaskDetail() {
 }
 
 function TaskResult({ task, teammate }: { task: Task; teammate: Teammate }) {
-  const { retryTask } = useAppData()
+  const { retryTask, cancelTask } = useAppData()
   const [retrying, setRetrying] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
 
   async function retry() {
     setRetrying(true)
@@ -70,16 +71,35 @@ function TaskResult({ task, teammate }: { task: Task; teammate: Teammate }) {
     }
   }
 
+  async function cancel() 
+  {
+    setCancelling(true)
+    try {
+      await cancelTask(task.id)
+      toast.success(`Task cancelled. ${teammate.name} won't work on it anymore.`)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't cancel the task. Try again.")
+    } finally {
+      setCancelling(false)
+    }
+  }
+
   if (task.status === "pending") {
     return <p className="text-sm text-muted-foreground">Waiting for {teammate.name} to start. Results show up here.</p>
   }
   if (task.status === "running") {
     return (
+    <div className="space-y-4">
       <p className="flex items-center gap-2 text-sm text-muted-foreground">
         <LoaderCircle className="size-4 text-status-running motion-safe:animate-spin" />
         {teammate.name} is working on this. You can close this and come back.
       </p>
-    )
+      <Button variant="outline" size="sm" onClick={cancel} disabled={cancelling}>
+        <X />
+        {cancelling ? "Cancelling…" : "Cancel task"}
+      </Button>
+    </div>
+  )
   }
   if (task.status === "failed") {
     return (
