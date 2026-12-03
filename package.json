@@ -14,8 +14,8 @@
   "type": "commonjs",
   "main": "main.js",
   "scripts": {
-    "build:frontend": "npm --prefix frontend run build",
-    "start": "npm run build:frontend && electron .",
+    "build": "npm --prefix frontend run build",
+    "start": "npm run build && electron .",
     "start:dev": "electron . --dev",
     "test": "npm run test:backend && npm run test:frontend",
     "test:backend": "node --test secrets.test.js agent.test.js",
