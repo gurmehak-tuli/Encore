@@ -91,7 +91,8 @@ await myDatabase.addCollections({
 					type: "string",
 				},
 				status: {
-					type: "TaskStatus",
+					type: "string",
+					enum: ["pending", "running", "completed", "error"],
 				},
 				created_at: {
 					type: "string",
@@ -163,7 +164,7 @@ export async function insertTeammate(t: Teammates) {
 		id: t.id,
 		name: t.name,
 		role: t.role,
-		providerId: t.provider_id,
+		provider_id: t.provider_id,
 		model: t.model,
 	});
 }
@@ -185,10 +186,10 @@ export async function insertTask(t: Task) {
 		id: t.id,
 		prompt: t.prompt,
 		teammateId: t.teammate_id,
-		response: t.response,
+		response: t.response ?? "",
 		status: t.status,
 		created_at: t.created_at,
-		error_message: t.error_message,
+		error_message: t.error_message ?? undefined,
 	});
 }
 
@@ -201,7 +202,7 @@ export async function insertLog(l: Log) {
 		throw("No Log message given");
 	}
 
-	await myDatabase.tasks.insert({
+	await myDatabase.logs.insert({
 		id: l.id,
 		loggedAt: l.loggedAt,
 		log: l.log,
@@ -289,7 +290,7 @@ export async function getProviderApiKey(p:Provider) {
 
 	const query = await myDatabase.model_providers.findOne({
 		selector: {
-			teammateId: {
+			id: {
 				$eq: p.id
 			}
 		}
