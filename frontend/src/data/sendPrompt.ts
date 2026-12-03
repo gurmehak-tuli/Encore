@@ -16,6 +16,7 @@ export async function sendPrompt(
   settings: ModelSettings,
   prompt: string,
   timeoutMs = DEFAULT_TIMEOUT_MS,
+  signal?: AbortSignal, // optional: allows caller to cancel the request
 ): Promise<string> {
   const url = settings.baseUrl.replace(/\/+$/, "") + "/chat/completions";
   const headers: Record<string, string> = { "Content-Type": "application/json" };
@@ -35,9 +36,13 @@ export async function sendPrompt(
       { role: "user", content: prompt },
 ],
       }),
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: signal ? AbortSignal.any([AbortSignal.timeout(timeoutMs), signal]) : AbortSignal.timeout(timeoutMs),
     });
   } catch (err) {
+    if(signal?.aborted) 
+    {
+      throw err;
+    }
     if (err instanceof Error && err.name === "TimeoutError") {
       throw new Error(`Model did not respond within ${timeoutMs / 1000}s (${url})`);
     }
