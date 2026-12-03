@@ -251,7 +251,7 @@ export async function deleteProvider(p:Provider) {
 
 	return await myDatabase.model_providers.findOne({
 		selector: {
-			teammateId: {
+			id: {
 				$eq: p.id
 			}
 		}
@@ -263,23 +263,17 @@ export async function updateTask(t: Task) {
 		throw("No Task ID given.");
 	}
 
-	const foundDocument = myDatabase.tasks.findOne({
-		selector: {
-			teammateId: {
-				$eq: t.id
-			}
-		}
-	});
+	const foundDocument = await myDatabase.tasks.findOne(t.id).exec();
 
 	// HACK: Update entire document
 	await foundDocument.patch({
 		id: t.id,
 		prompt: t.prompt,
 		teammateId: t.teammate_id,
-		response: t.response,
+		response: t.response ?? "",
 		status: t.status,
 		created_at: t.created_at,
-		error_message: t.error_message,
+		error_message: t.error_message ?? undefined,
 	})
 }
 

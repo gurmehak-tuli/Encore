@@ -60,3 +60,43 @@ test("insert functions reject missing required fields", async () => {
 	await assert.rejects(db.insertTask({ ...task("task-bad", "t1"), prompt: undefined as any }));
 	await assert.rejects(db.insertLog({ id: "log-bad", loggedAt: "2026-12-03T10:00:00.000Z", log: undefined as any }));
 });
+
+// ---------- update and delete ----------
+
+test("updateTask changes the status and response of a task", async () => {
+	await db.insertTask(task("task-update", "t-update"));
+	await db.updateTask({ ...task("task-update", "t-update"), status: "completed", response: "Done!" });
+
+	const [saved] = await db.getTasksByTeammate(teammate("t-update"));
+	assert.equal(saved.status, "completed");
+	assert.equal(saved.response, "Done!");
+});
+
+test("updateTask can mark a task as failed with an error message", async () => {
+	await db.insertTask(task("task-fail", "t-fail"));
+	await db.updateTask({ ...task("task-fail", "t-fail"), status: "error", error_message: "Rate limited" });
+
+	const [saved] = await db.getTasksByTeammate(teammate("t-fail"));
+	assert.equal(saved.status, "error");
+	assert.equal(saved.error_message, "Rate limited");
+});
+
+test("updateTask only changes the task with the matching id", async () => {
+	await db.insertTask(task("task-a", "t-only"));
+	await db.insertTask(task("task-b", "t-only"));
+	await db.updateTask({ ...task("task-b", "t-only"), status: "running" });
+
+	const tasks = await db.getTasksByTeammate(teammate("t-only"));
+	const status = Object.fromEntries(tasks.map((d) => [d.id, d.status]));
+	assert.deepEqual(status, { "task-a": "pending", "task-b": "running" });
+});
+
+test("updateTask rejects a task without an id", async () => {
+	await assert.rejects(db.updateTask({ ...task("x", "t1"), id: undefined as any }));
+});
+
+test("deleteProvider removes the provider", async () => {
+	await db.insertProvider(provider("p-delete"));
+	await db.deleteProvider(provider("p-delete"));
+	await assert.rejects(db.getProviderApiKey(provider("p-delete")));
+});
