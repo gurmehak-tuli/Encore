@@ -47,11 +47,16 @@ export async function sendPrompt(
   if (!res.ok) {
     const detail = await errorDetail(res);
     if (res.status === 401 || res.status === 403) {
+      if(!settings.apiKey) 
+        {
+          throw new Error(`No API key provided (${res.status}). Add one in settings for this provider: ${detail}`);
+        }
       throw new Error(`API key was rejected (${res.status}): ${detail}`);
     }
     if (res.status === 429) {
-      const retry = res.headers.get("retry-after");
-      throw new Error(`Rate limit reached (429). ${retry ? `Try again in ${retry}s` : "Wait a minute and retry"}: ${detail}`);
+      const seconds = Number(res.headers.get("Retry-After") ?? 0);
+      const wait = Number.isFinite(seconds) && seconds > 0 ? ` Try again in ${seconds}s.` : "Wait a minute and try again.";
+      throw new Error(`Rate limit exceeded (429). ${wait}: ${detail}`);
     }
     if (res.status === 404) {
       throw new Error(`Not found (404). Check the base URL and model name "${settings.model}": ${detail}`);
@@ -70,10 +75,13 @@ export async function sendPrompt(
 // Providers put the useful message in different places; fall back to raw text.
 async function errorDetail(res: Response): Promise<string> {
   const body = await res.text().catch(() => "");
+  let detail: unknown;  
   try {
     const json = JSON.parse(body);
-    return json?.error?.message ?? json?.error ?? json?.message ?? body;
+    detail = json?.error?.message ?? json?.error ?? json?.message;
   } catch {
-    return body || res.statusText;
+    detail = undefined;
   }
+  const text = typeof detail === "string" && detail ? detail : body || res.statusText;
+  return text.length > 200 ? text.slice(0, 200) + "..." : text;
 }
