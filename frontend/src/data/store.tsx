@@ -175,7 +175,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     // Look these up now, before any await, so we use the data as it is at submit time.
     const teammate = teammates.find((t) => t.id === task.teammateId)
     const provider = providers.find((p) => p.id === teammate?.providerId)
-    const scriptSteps = tasks.find((k) => k.id === task.fromScriptId)?.steps
+    const scriptTask = tasks.find((k) => k.id === task.fromScriptId)
+    const script = scriptTask?.steps && { steps: scriptTask.steps, output: scriptTask.output }
 
     void (async () => {
       try {
@@ -185,12 +186,12 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         await db.updateTask(task.id, { status: "running" })
         const apiKey = await db.getProviderApiKey(provider.id)
         const settings = { baseUrl: provider.baseUrl, apiKey, model: teammate.model }
-        if (task.fromScriptId && (!scriptSteps || !window.encore)) {
+        if (task.fromScriptId && (!script || !window.encore)) {
           throw new Error("This saved script can't run. It may have been removed, and scripts only run in the desktop app.")
         }
         // In Electron the main process runs the task, so it can use connected accounts (Gmail).
         const run = window.encore
-          ? await window.encore.runTask(settings, task.prompt, teammate.role, scriptSteps)
+          ? await window.encore.runTask(settings, task.prompt, teammate.role, script)
           : { output: await sendPrompt({ ...settings, role: teammate.role }, task.prompt), steps: [], modelCalls: 1, tokens: 0 }
         await db.updateTask(task.id, {
           status: "done",

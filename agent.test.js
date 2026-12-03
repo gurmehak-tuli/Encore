@@ -76,33 +76,36 @@ const fakeGmail = (threadIds, calls = []) => ({
 	},
 });
 
-const savedSteps = [
+const savedScript = { output: "Old summary", steps: [
 	{ tool: "search_threads", args: { query: "in:inbox", pageSize: 2 }, result: JSON.stringify([{ threadId: "old1" }, { threadId: "old2" }]) },
 	{ tool: "get_thread", args: { threadId: "old1" }, result: "{}" },
 	{ tool: "get_thread", args: { threadId: "old2" }, result: "{}" },
-];
+] };
 
 test("a script reruns its tools on new data and asks the model only once", async () => {
 	const calls = [];
 	const requests = fakeModel([{ role: "assistant", content: "Summary" }]);
-	const run = await runScript(settings, "summarize my inbox", undefined, fakeGmail(["new", "old1"], calls), savedSteps);
+	const run = await runScript(settings, "summarize my inbox", undefined, fakeGmail(["new", "old1"], calls), savedScript);
 
 	assert.deepStrictEqual(calls.map((c) => c.args.threadId ?? c.name), ["search_threads", "new", "old1"]);
 	assert.strictEqual(run.output, "Summary");
 	assert.strictEqual(run.modelCalls, 1);
 	assert.strictEqual(requests[0].tools, undefined);
-	assert.match(requests[0].messages.at(-1).content, /Body new/);
+	const content = requests[0].messages.at(-1).content;
+	assert.match(content, /Body new/);
+	assert.match(content, /Old summary/);
+	assert.match(content, /do this task: summarize my inbox$/);
 });
 
 test("a script skips steps the new results have no item for", async () => {
 	const calls = [];
 	fakeModel([{ role: "assistant", content: "Summary" }]);
-	await runScript(settings, "x", undefined, fakeGmail(["only"], calls), savedSteps);
+	await runScript(settings, "x", undefined, fakeGmail(["only"], calls), savedScript);
 
 	assert.deepStrictEqual(calls.map((c) => c.args.threadId ?? c.name), ["search_threads", "only"]);
 });
 
 test("a script fails clearly when the account it needs is not connected", async () => {
 	const noTools = { listTools: async () => [], callTool: async () => assert.fail("no tool should run") };
-	await assert.rejects(runScript(settings, "x", undefined, noTools, savedSteps), /Connect the account/);
+	await assert.rejects(runScript(settings, "x", undefined, noTools, savedScript), /Connect the account/);
 });

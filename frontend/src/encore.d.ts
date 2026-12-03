@@ -22,8 +22,9 @@ export type EncoreApi = {
   connectGoogle: () => Promise<{ email: string }>
   googleStatus: () => Promise<{ email: string } | null> // null when not connected
   disconnectGoogle: () => Promise<void> // deletes the stored token and revokes it with Google
-  // With scriptSteps it replays a saved script instead of letting the model pick tools.
-  runTask: (settings: RunTaskSettings, prompt: string, role?: string, scriptSteps?: Step[]) => Promise<TaskRun>
+  // With a script it replays the saved steps instead of letting the model pick tools,
+  // and shows the model the script's first answer as an example.
+  runTask: (settings: RunTaskSettings, prompt: string, role?: string, script?: { steps: Step[]; output?: string }) => Promise<TaskRun>
   // Encrypts a plain API key and returns the string to store. The plain key is
   // never stored, and there is no way for the page to decrypt it again.
   encryptKey: (plainKey: string) => Promise<string>

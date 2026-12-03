@@ -24,16 +24,17 @@ async function runAgent(settings, prompt, role, mcp, timeoutMs = DEFAULT_TIMEOUT
 	throw new Error(`The model kept calling tools for ${MAX_ROUNDS} rounds without giving an answer.`);
 }
 
-// Reruns the tool calls of a saved script, then asks the model once to write the answer.
-async function runScript(settings, prompt, role, mcp, savedSteps, timeoutMs = DEFAULT_TIMEOUT_MS) {
+// Reruns the tool calls of a saved script, then asks the model once to write the answer,
+// using the script's first answer as an example so a cheaper model answers just as well.
+async function runScript(settings, prompt, role, mcp, script, timeoutMs = DEFAULT_TIMEOUT_MS) {
 	const byName = new Map((await mcp.listTools()).map((t) => [t.name, t]));
 	const run = { steps: [], modelCalls: 0, tokens: 0 };
 	const results = [];
 
-	for (const [i, saved] of savedSteps.entries()) {
+	for (const [i, saved] of script.steps.entries()) {
 		const tool = byName.get(saved.tool);
 		if (!tool) throw new Error(`This script uses ${saved.tool}. Connect the account it needs in Settings.`);
-		const args = refreshArgs(saved.args, savedSteps.slice(0, i), results);
+		const args = refreshArgs(saved.args, script.steps.slice(0, i), results);
 		if (!args) continue;
 		const step = { tool: saved.tool, args };
 		step.result = await callTool(mcp, tool, step);
@@ -42,9 +43,14 @@ async function runScript(settings, prompt, role, mcp, savedSteps, timeoutMs = DE
 	}
 
 	const toolResults = run.steps.map((s) => `${s.tool} ${JSON.stringify(s.args)}\n${s.result}`).join("\n\n");
-	const messages = [...systemMessage(role), { role: "user", content: `${prompt}\n\nAnswer using these tool results:\n\n${toolResults}` }];
-	const message = await chat(settings, messages, [], timeoutMs, run);
-	return { ...run, output: answerText(message, settings) };
+	const example = script.output
+		? `Last time this task was done, the answer looked like this. The data has changed since then, so use it only as a guide for the format and level of detail:\n\n---\n${script.output}\n---\n\n`
+		: "";
+	// The task goes last: small models answer whatever they read most recently.
+	const content = `Tool results:\n\n${toolResults}\n\n${example}Using only the tool results above, do this task: ${prompt}`;
+	const message = await chat(settings, [...systemMessage(role), { role: "user", content }], [], timeoutMs, run);
+	// Small models sometimes copy the example's --- markers into the answer.
+	return { ...run, output: answerText(message, settings).replace(/^-{3,}\s*|\s*-{3,}$/g, "") };
 }
 
 // An argument copied from an earlier result, like a thread ID, is swapped for the
