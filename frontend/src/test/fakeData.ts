@@ -83,6 +83,7 @@ export function fakeAppData(overrides: Partial<AppData> = {}): AppData {
     addTeammate: vi.fn(),
     addTask: vi.fn(),
     retryTask: vi.fn().mockResolvedValue(undefined),
+    cancelTask: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   }
 }
