@@ -4,6 +4,22 @@ A free and open source AI agent app. Assign tasks to AI teammates using any mode
 
 For the design decisions, architecture diagrams and project overview, see [`docs/`](docs/).
 
+## What you can do
+
+- **Connect a model provider** on the Settings page: Ollama or LM Studio on your computer (no key needed), or OpenRouter, OpenAI or any OpenAI-compatible server with your own API key. Keys are encrypted with your OS keychain.
+- **Create teammates** with a name, a role and a model. You can edit or delete them later.
+- **Assign tasks** to a teammate. The task list refreshes while tasks run, groups tasks by status or by teammate, and the bell tells you when one finishes.
+- **Open a task** to see its result and the steps the agent took. Cancel a running task, or retry a failed one.
+- **Connect Google** so a teammate can search and read your Gmail through an MCP server.
+- **Save a task as a script.** A finished task that used tools can be saved and rerun on new data with any teammate. The tools run again and the model is asked only once.
+
+## Known limitations
+
+- **Data isn't saved between restarts.** Providers, teammates and tasks are kept in memory. The RxDB database module (`backend/src/database`) is built and tested but not connected to the app yet.
+- **Google sign-in lasts one session.** The tokens are kept in memory, so you need to reconnect after about an hour or after restarting the app.
+- **No installer.** Run the app from source with `npm start`.
+- **Saved scripts and Gmail only work in the desktop app**, not in the browser dev server (`npm --prefix frontend run dev`).
+
 ## Setup (first time)
 
 You need:
