@@ -1,4 +1,4 @@
-import type { Provider, Task, TaskStatus, Teammate } from "./types"
+import type { Provider, Step, Task, TaskStatus, Teammate } from "./types"
 
 // Shapes of the documents as they are stored in the database (snake_case).
 // Keep these identical to the RxDB schemas. This file is the ONLY place
@@ -29,6 +29,11 @@ export type TaskDoc = {
   finished_at?: string
   output?: string
   error?: string
+  steps?: Step[]
+  model_calls?: number
+  tokens?: number
+  saved_script?: boolean
+  from_script_id?: string
 }
 
 // ---------- database -> UI ----------
@@ -58,6 +63,11 @@ export const toTask = (d: TaskDoc): Task => ({
   finishedAt: d.finished_at,
   output: d.output,
   error: d.error,
+  steps: d.steps,
+  modelCalls: d.model_calls,
+  tokens: d.tokens,
+  savedScript: d.saved_script,
+  fromScriptId: d.from_script_id,
 })
 
 // ---------- UI -> database ----------
@@ -87,4 +97,9 @@ export const toTaskDoc = (t: Task): TaskDoc => ({
   finished_at: t.finishedAt,
   output: t.output,
   error: t.error,
+  steps: t.steps,
+  model_calls: t.modelCalls,
+  tokens: t.tokens,
+  saved_script: t.savedScript,
+  from_script_id: t.fromScriptId,
 })

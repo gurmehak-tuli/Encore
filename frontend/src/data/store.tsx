@@ -23,8 +23,12 @@ type AppData = {
   addProvider: (input: NewProvider) => Promise<Provider>
   removeProvider: (id: string) => Promise<void>
   addTeammate: (input: NewTeammate) => Promise<Teammate>
+  updateTeammate: (id: string, input: NewTeammate) => Promise<void>
+  removeTeammate: (id: string) => Promise<void>
   addTask: (teammateId: string, prompt: string) => Promise<Task>
   retryTask: (taskId: string) => Promise<void>
+  saveScript: (taskId: string) => Promise<void>
+  runScript: (scriptTaskId: string, teammateId: string) => Promise<Task>
   cancelTask: (taskId: string) => Promise<void>
 }
 
@@ -33,7 +37,6 @@ const AppDataContext = createContext<AppData | null>(null)
 const isoNow = () => new Date().toISOString()
 
 const CANCELLED_TEXT = "Cancelled by user."
-const cleanIpcError = (message: string) => message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "")
 
 //Rejects the promise if the signal is aborted, otherwise resolves or rejects with the work promise.
 function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> 
@@ -75,7 +78,10 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     const stops = [
       db.watchProviders((docs) => setProviders(docs.map(toProvider))),
       db.watchTeammates((docs) => setTeammates(docs.map(toTeammate))),
-      db.watchTasks((docs) => setTasks(newestFirst(docs))),
+      db.watchTasks((docs) => {
+        setTasks(newestFirst(docs))
+        setNow(Date.now())
+      }),
     ]
     return () => stops.forEach((stop) => stop())
   }, [])
@@ -84,6 +90,11 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   // While any task is unfinished, re-read the tasks every 5 seconds so the list and
   // status badges never go stale, and tick `now` so "2 minutes ago" keeps counting.
   // The interval stops by itself once every task is done or failed.
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 30_000)
+    return () => clearInterval(id)
+  }, [])
+
   useEffect(() => {
     if (!refreshing) return
     const id = setInterval(() => {
@@ -104,14 +115,10 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
     addProvider: async ({ name, baseUrl, apiKey }) => {
       const provider: Provider = { id: crypto.randomUUID(), name, baseUrl, hasKey: Boolean(apiKey) }
-      // TODO(encryption): hand apiKey to the save handler (Electron main process),
-      // store only the encrypted result, never the plain key.
-      await db.insertProvider({
-        id: provider.id,
-        name,
-        base_url: baseUrl,
-        enc_api_key: apiKey ? "TODO-encrypted-key" : undefined,
-      })
+      // Only the encrypted key is stored. Encryption needs the Electron main process.
+      if (apiKey && !window.encore) throw new Error("API keys can only be saved in the desktop app.")
+      const enc_api_key = apiKey ? await window.encore!.encryptKey(apiKey) : undefined
+      await db.insertProvider({ id: provider.id, name, base_url: baseUrl, enc_api_key })
       return provider
     },
 
@@ -123,6 +130,18 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       const teammate: Teammate = { ...input, id: crypto.randomUUID(), hue: nextHue(teammates.length) }
       await db.insertTeammate(toTeammateDoc(teammate))
       return teammate
+    },
+
+    updateTeammate: async (id, input) => {
+      const teammate = teammates.find((t) => t.id === id)
+      if (!teammate) throw new Error("This teammate no longer exists.")
+      await db.updateTeammate(id, toTeammateDoc({ ...teammate, ...input }))
+    },
+
+    // Also deletes the teammate's tasks, which can't be shown without it.
+    removeTeammate: async (id) => {
+      await Promise.all(tasks.filter((k) => k.teammateId === id).map((k) => db.deleteTask(k.id)))
+      await db.deleteTeammate(id)
     },
 
     addTask: async (teammateId, prompt) => {
@@ -148,6 +167,27 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       runInBackground(task)
     },
 
+    saveScript: async (taskId) => {
+      await db.updateTask(taskId, { saved_script: true })
+    },
+
+    // Runs a saved script's steps again as a new task, on any teammate's model.
+    runScript: async (scriptTaskId, teammateId) => {
+      const script = tasks.find((k) => k.id === scriptTaskId)
+      if (!script) throw new Error("This script no longer exists.")
+      const task: Task = {
+        id: crypto.randomUUID(),
+        teammateId,
+        prompt: script.prompt,
+        status: "pending",
+        createdAt: isoNow(),
+        fromScriptId: script.id,
+      }
+      await db.insertTask(toTaskDoc(task))
+      runInBackground(task)
+      return task
+    },
+
     // Cancels a pending task.
     cancelTask: async (taskId) => {
       const controller = controllers.current.get(taskId)
@@ -167,6 +207,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     // Look these up now, before any await, so we use the data as it is at submit time.
     const teammate = teammates.find((t) => t.id === task.teammateId)
     const provider = providers.find((p) => p.id === teammate?.providerId)
+    const scriptTask = tasks.find((k) => k.id === task.fromScriptId)
+    const script = scriptTask?.steps && { steps: scriptTask.steps, output: scriptTask.output }
     const controller = new AbortController()
     controllers.current.set(task.id, controller)
 
@@ -178,15 +220,25 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         await db.updateTask(task.id, { status: "running" })
         const apiKey = await db.getProviderApiKey(provider.id)
         const settings = { baseUrl: provider.baseUrl, apiKey, model: teammate.model }
+        if (task.fromScriptId && (!script || !window.encore)) {
+          throw new Error("This saved script can't run. It may have been removed, and scripts only run in the desktop app.")
+        }
         // In Electron the main process runs the task, so it can use connected accounts (Gmail).
-        const output = window.encore
-          ? await abortable(window.encore.runTask(settings, task.prompt, teammate.role), controller.signal)
-          : await sendPrompt({ ...settings, role: teammate.role }, task.prompt, undefined, controller.signal)
-        await db.updateTask(task.id, { status: "done", output, finished_at: isoNow() })
+        const run = window.encore
+          ? await abortable(window.encore.runTask(settings, task.prompt, teammate.role, script), controller.signal)
+          : { output: await sendPrompt({ ...settings, role: teammate.role }, task.prompt, undefined, controller.signal), steps: [], modelCalls: 1, tokens: 0 }
+        await db.updateTask(task.id, {
+          status: "done",
+          output: run.output,
+          steps: run.steps,
+          model_calls: run.modelCalls,
+          tokens: run.tokens,
+          finished_at: isoNow(),
+        })
       } catch (err) {
         await db.updateTask(task.id, {
           status: "failed",
-          error: controller.signal.aborted ? CANCELLED_TEXT : cleanIpcError(err instanceof Error ? err.message : String(err)),
+          error: controller.signal.aborted ? CANCELLED_TEXT : errorMessage(err),
           finished_at: isoNow(),
         })
       } finally {
@@ -197,6 +249,10 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
   return <AppDataContext.Provider value={value}>{children}</AppDataContext.Provider>
 }
+
+// Electron adds "Error invoking remote method 'task:run': Error: " to errors from the main process.
+const errorMessage = (err: unknown) =>
+  (err instanceof Error ? err.message : String(err)).replace(/^Error invoking remote method '[^']+': (Error: )?/, "")
 
 export function useAppData() {
   const data = useContext(AppDataContext)

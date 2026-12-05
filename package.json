@@ -31,5 +31,8 @@
     "@modelcontextprotocol/sdk": "^1.32.2",
     "rxdb": "^17.6.0",
     "rxjs": "^7.8.2"
+  },
+  "overrides": {
+    "ws": "^8.23.1"
   }
 }

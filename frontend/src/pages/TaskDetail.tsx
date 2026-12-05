@@ -1,13 +1,14 @@
-import { Copy, LoaderCircle, RotateCw, X } from "lucide-react"
+import { Copy, LoaderCircle, Play, RotateCw, Save, ScrollText, X } from "lucide-react"
 import { useState } from "react"
 import { Link, useLocation, useNavigate, useParams } from "react-router"
 import { toast } from "sonner"
 import { StatusBadge } from "@/components/StatusBadge"
 import { TeammateAvatar } from "@/components/TeammateAvatar"
 import { Button } from "@/components/ui/button"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { useAppData } from "@/data/store"
-import type { Task, Teammate } from "@/data/types"
+import type { Step, Task, Teammate } from "@/data/types"
 import { timeAgo } from "@/lib/format"
 
 // US04: click a task to see its status and the AI's output.
@@ -129,6 +130,7 @@ function TaskResult({ task, teammate }: { task: Task; teammate: Teammate }) {
 
   return (
     <div className="space-y-3">
+      {task.fromScriptId && <ScriptUsage task={task} />}
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-medium">Result</h3>
         <Button variant="ghost" size="sm" onClick={copy}>
@@ -139,6 +141,108 @@ function TaskResult({ task, teammate }: { task: Task; teammate: Teammate }) {
       <div className="text-[15px] leading-relaxed whitespace-pre-wrap">{task.output}</div>
       {task.finishedAt && (
         <p className="pt-2 text-xs text-muted-foreground">Finished {timeAgo(task.finishedAt)}</p>
+      )}
+      {task.steps && task.steps.length > 0 && <TaskSteps task={task} steps={task.steps} />}
+    </div>
+  )
+}
+
+const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`
+
+function usage(task: Task) {
+  const calls = plural(task.modelCalls ?? 0, "model call")
+  return task.tokens ? `${calls}, ${plural(task.tokens, "token")}` : calls
+}
+
+// Compares this script run with the first run, to show what the saved script saved.
+function ScriptUsage({ task }: { task: Task }) {
+  const { tasks } = useAppData()
+  const firstRun = tasks.find((k) => k.id === task.fromScriptId)
+
+  return (
+    <div className="rounded-xl border border-status-done/30 bg-status-done/5 p-4 text-sm">
+      <p className="flex items-center gap-2 font-medium">
+        <ScrollText className="size-4 text-status-done" aria-hidden="true" />
+        Ran from a saved script
+      </p>
+      <p className="mt-1 text-foreground/80">
+        This run: {usage(task)}.{firstRun && ` First run: ${usage(firstRun)}.`}
+      </p>
+    </div>
+  )
+}
+
+function TaskSteps({ task, steps }: { task: Task; steps: Step[] }) {
+  const { teammates, saveScript, runScript } = useAppData()
+  const navigate = useNavigate()
+  const { search } = useLocation()
+  const [teammateId, setTeammateId] = useState<string | null>(task.teammateId)
+
+  async function save() {
+    try {
+      await saveScript(task.id)
+      toast.success("Saved as a script")
+    } catch {
+      toast.error("Couldn't save the script. Try again.")
+    }
+  }
+
+  async function run() {
+    if (!teammateId) return
+    try {
+      const next = await runScript(task.id, teammateId)
+      navigate(`/app/tasks/${next.id}${search}`)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't run the script. Try again.")
+    }
+  }
+
+  return (
+    <div className="space-y-3 border-t pt-4">
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-medium">Steps</h3>
+        {task.savedScript ? (
+          <span className="inline-flex items-center gap-1 rounded-full bg-status-done/10 px-2 py-0.5 text-xs font-medium text-status-done ring-1 ring-status-done/25 ring-inset">
+            <ScrollText className="size-3.5" aria-hidden="true" />
+            Saved script
+          </span>
+        ) : (
+          <Button variant="outline" size="sm" onClick={save}>
+            <Save />
+            Save as script
+          </Button>
+        )}
+      </div>
+      <ol className="space-y-1 font-mono text-xs break-all text-muted-foreground">
+        {steps.map((step, i) => (
+          <li key={i}>
+            {i + 1}. {step.tool} {JSON.stringify(step.args)}
+          </li>
+        ))}
+      </ol>
+      {task.savedScript && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Select
+            value={teammateId}
+            onValueChange={(v) => setTeammateId(v as string | null)}
+            items={teammates.map((t) => ({ value: t.id, label: `${t.name} (${t.model})` }))}
+          >
+            <SelectTrigger className="w-full sm:w-64" aria-label="Teammate to run the script">
+              <SelectValue placeholder="Choose a teammate" />
+            </SelectTrigger>
+            <SelectContent>
+              {teammates.map((t) => (
+                <SelectItem key={t.id} value={t.id}>
+                  {t.name} ({t.model})
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button size="sm" onClick={run} disabled={!teammateId}>
+            <Play />
+            Run script
+          </Button>
+        </div>
       )}
     </div>
   )

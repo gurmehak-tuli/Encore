@@ -5,7 +5,7 @@ const {ipcMain, shell} = require("electron/main");
 const {getSecrets} = require("./secrets");
 const {signInWithGoogle, revokeGoogleToken, emailFromIdToken, gmailMcpServer} = require("./google-auth");
 const {connectMcpServers} = require("./mcp-client");
-const {runAgent} = require("./agent");
+const {runAgent, runScript} = require("./agent");
 const {listModels} = require("./models");
 
 // shortcut: tokens live in memory, so they expire after ~1h and on restart; card 4 stores the encrypted refresh token.
@@ -49,14 +49,17 @@ function registerIpc() {
 		}
 	});
 
-	// runTask(settings, prompt, role?): Promise<string>
+	// runTask(settings, prompt, role?, script?): Promise<{ output, steps, modelCalls, tokens }>
 	// settings.apiKey arrives ENCRYPTED; it is decrypted only here, in the main process.
-	ipcMain.handle("task:run", async (_event, settings, prompt, role) => {
+	// With a script ({ steps, output }) it replays the saved steps instead of letting the model pick tools.
+	ipcMain.handle("task:run", async (_event, settings, prompt, role, script) => {
 		const apiKey = settings.apiKey ? getSecrets().decryptSecret(settings.apiKey) : undefined;
 		const mcp = await connectMcpServers(googleTokens ? {gmail: gmailMcpServer(googleTokens.access_token)} : {});
 		try {
 			if (mcp.errors.length) throw new Error(mcp.errors.map((e) => `${e.server}: ${e.message}`).join("; "));
-			return await runAgent({...settings, apiKey}, prompt, role, mcp);
+			return script
+				? await runScript({...settings, apiKey}, prompt, role, mcp, script)
+				: await runAgent({...settings, apiKey}, prompt, role, mcp);
 		} finally {
 			await mcp.close();
 		}

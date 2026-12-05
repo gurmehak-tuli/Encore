@@ -183,7 +183,7 @@ function AddProviderForm() {
     setErrors({})
   }
 
-  function save(e: FormEvent) {
+  async function save(e: FormEvent) {
     e.preventDefault()
     const found: Record<string, string> = {}
     if (!name.trim()) found.name = "Give it a name you'll recognise."
@@ -192,7 +192,12 @@ function AddProviderForm() {
     setErrors(found)
     if (Object.keys(found).length > 0) return
 
-    addProvider({ name: name.trim(), baseUrl: baseUrl.trim(), apiKey: apiKey.trim() || undefined })
+    try {
+      await addProvider({ name: name.trim(), baseUrl: baseUrl.trim(), apiKey: apiKey.trim() || undefined })
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save this provider.")
+      return // keep the form filled so nothing is lost
+    }
     toast.success(`Connected ${name.trim()}`)
     choosePreset(presetId)
   }

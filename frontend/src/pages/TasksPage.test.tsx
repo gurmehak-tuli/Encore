@@ -99,3 +99,14 @@ describe("TasksPage task list", () => {
     expect(screen.getByText(/No tasks yet/)).toBeInTheDocument()
   })
 })
+
+describe("TasksPage script labels", () => {
+  it("marks saved scripts and runs that came from one", () => {
+    const saved = { ...doneTask, savedScript: true }
+    const fromScript = { ...doneTask, id: "k-script", prompt: "Rerun", fromScriptId: doneTask.id }
+    vi.mocked(useAppData).mockReturnValue(fakeAppData({ tasks: [saved, fromScript] }))
+    renderTasks()
+    expect(screen.getByText("Saved script")).toBeInTheDocument()
+    expect(screen.getByText("Ran from a saved script")).toBeInTheDocument()
+  })
+})

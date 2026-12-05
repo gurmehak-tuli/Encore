@@ -94,3 +94,45 @@ describe("TaskDetail", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument()
   })
 })
+
+describe("TaskDetail scripts", () => {
+  const steps = [{ tool: "search_threads", args: { query: "in:inbox" }, result: "[]" }]
+  const firstRun = { ...doneTask, steps, modelCalls: 3, tokens: 4200 }
+  const savedRun = { ...firstRun, savedScript: true }
+  const scriptRun = { ...doneTask, id: "k-script", steps, modelCalls: 1, tokens: 900, fromScriptId: doneTask.id }
+
+  const useData = (tasks: (typeof doneTask)[]) => {
+    const data = fakeAppData({ tasks, runScript: vi.fn().mockResolvedValue(scriptRun) })
+    vi.mocked(useAppData).mockReturnValue(data)
+    return data
+  }
+
+  it("lists the steps and saves them as a script", async () => {
+    const data = useData([firstRun])
+    renderDetail(firstRun.id)
+    expect(screen.getByText(/search_threads/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: /save as script/i }))
+    expect(data.saveScript).toHaveBeenCalledWith(firstRun.id)
+  })
+
+  it("doesn't offer to save a task that used no tools", () => {
+    useData([doneTask])
+    renderDetail(doneTask.id)
+    expect(screen.queryByRole("button", { name: /save as script/i })).not.toBeInTheDocument()
+  })
+
+  it("runs a saved script with the chosen teammate and opens the new task", async () => {
+    const data = useData([savedRun, scriptRun])
+    renderDetail(savedRun.id)
+    expect(screen.getByText("Saved script")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: /run script/i }))
+    expect(data.runScript).toHaveBeenCalledWith(savedRun.id, savedRun.teammateId)
+    expect(await screen.findByText(/Ran from a saved script/)).toBeInTheDocument()
+  })
+
+  it("compares a script run with the first run", () => {
+    useData([savedRun, scriptRun])
+    renderDetail(scriptRun.id)
+    expect(screen.getByText("This run: 1 model call, 900 tokens. First run: 3 model calls, 4,200 tokens.")).toBeInTheDocument()
+  })
+})
