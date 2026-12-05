@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
+import { createContext, useContext, useEffect, useRef ,useState, type ReactNode } from "react"
 import { toProvider, toTask, toTeammate, toTaskDoc, toTeammateDoc, type TaskDoc } from "./convert"
 import * as db from "./db"
 import { sendPrompt } from "./sendPrompt"
@@ -25,11 +25,32 @@ type AppData = {
   addTeammate: (input: NewTeammate) => Promise<Teammate>
   addTask: (teammateId: string, prompt: string) => Promise<Task>
   retryTask: (taskId: string) => Promise<void>
+  cancelTask: (taskId: string) => Promise<void>
 }
 
 const AppDataContext = createContext<AppData | null>(null)
 
 const isoNow = () => new Date().toISOString()
+
+const CANCELLED_TEXT = "Cancelled by user."
+const cleanIpcError = (message: string) => message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "")
+
+//Rejects the promise if the signal is aborted, otherwise resolves or rejects with the work promise.
+function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> 
+{
+  return new Promise((resolve, reject) => 
+    {
+      if(signal.aborted)
+      {
+        return reject(signal.reason)
+      }
+      signal.addEventListener("abort", () => reject(signal.reason)), 
+      {
+        once: true
+      }
+      work.then(resolve, reject)
+    })
+}
 
 // Avatar hues handed out in order, spaced so neighbours never look alike.
 const HUES = [210, 25, 290, 150, 340, 60]
@@ -45,6 +66,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const [tasks, setTasks] = useState<Task[]>([])
   const [now, setNow] = useState(() => Date.now())
   const refreshing = tasks.some((k) => k.status === "running" || k.status === "pending")
+
+  const controllers = useRef(new Map<string, AbortController>()) // taskId → controller for cancelling it
 
   // Subscribe once. Every database change calls these callbacks, which update
   // state, which redraws the pages. The cleanup stops the subscriptions.
@@ -124,6 +147,16 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       await db.updateTask(task.id, { status: "pending", error: undefined, output: undefined, finished_at: undefined })
       runInBackground(task)
     },
+
+    // Cancels a pending task.
+    cancelTask: async (taskId) => {
+      const controller = controllers.current.get(taskId)
+      if(controller)
+      {
+        controller.abort()
+      }
+      await db.updateTask(taskId, { status: "failed", error: CANCELLED_TEXT, finished_at: isoNow() })
+    },
   }
 
   // Claude was used to help write this code
@@ -134,6 +167,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     // Look these up now, before any await, so we use the data as it is at submit time.
     const teammate = teammates.find((t) => t.id === task.teammateId)
     const provider = providers.find((p) => p.id === teammate?.providerId)
+    const controller = new AbortController()
+    controllers.current.set(task.id, controller)
 
     void (async () => {
       try {
@@ -145,15 +180,17 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         const settings = { baseUrl: provider.baseUrl, apiKey, model: teammate.model }
         // In Electron the main process runs the task, so it can use connected accounts (Gmail).
         const output = window.encore
-          ? await window.encore.runTask(settings, task.prompt, teammate.role)
-          : await sendPrompt({ ...settings, role: teammate.role }, task.prompt)
+          ? await abortable(window.encore.runTask(settings, task.prompt, teammate.role), controller.signal)
+          : await sendPrompt({ ...settings, role: teammate.role }, task.prompt, undefined, controller.signal)
         await db.updateTask(task.id, { status: "done", output, finished_at: isoNow() })
       } catch (err) {
         await db.updateTask(task.id, {
           status: "failed",
-          error: err instanceof Error ? err.message : String(err),
+          error: controller.signal.aborted ? CANCELLED_TEXT : cleanIpcError(err instanceof Error ? err.message : String(err)),
           finished_at: isoNow(),
         })
+      } finally {
+        controllers.current.delete(task.id)
       }
     })().catch(console.error) // last resort: the database write itself failed
   }

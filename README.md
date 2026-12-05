@@ -2,6 +2,8 @@
 
 A free and open source AI agent app. Assign tasks to AI teammates using any model you want, whether that's a paid API key or a free local model.
 
+For the design decisions, architecture diagrams and project overview, see [`docs/`](docs/).
+
 ## Setup (first time)
 
 You need:
@@ -80,6 +82,7 @@ encore/
 ├── google-auth.js, mcp-client.js, gmail-mcp-server.js   # Connect Google and Gmail tools
 ├── backend/      # RxDB database schemas and functions, model test script
 ├── frontend/     # React app: tasks, teammates and settings pages
+├── docs/         # Project overview and design diagrams
 ├── LICENSE
 └── README.md
 ```
