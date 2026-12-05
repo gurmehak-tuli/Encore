@@ -14,23 +14,22 @@
   "type": "commonjs",
   "main": "main.js",
   "scripts": {
-  "build:frontend": "npm --prefix frontend run build",
-  "start": "npm run build:frontend && electron .",
-  "start:dev": "electron . --dev",
-  "test": "node --test secrets.test.js agent.test.js"
-},
+    "build": "npm --prefix frontend run build",
+    "start": "npm run build && electron .",
+    "start:dev": "electron . --dev",
+    "test": "npm run test:backend && npm run test:frontend",
+    "test:backend": "node --test --test-force-exit secrets.test.js agent.test.js backend/src/database/schemas.test.ts",
+    "test:frontend": "npm --prefix frontend test"
+  },
   "devDependencies": {
     "@types/node": "^24.19.2",
-    "@types/uuid": "^10.0.0",
     "electron": "^44.7.0",
+    "fake-indexeddb": "^6.2.8",
     "typescript": "^7.0.2"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "react": "^19.3.0",
-    "react-dom": "^19.3.0",
     "rxdb": "^17.6.0",
     "rxjs": "^7.8.2"
   }
-  
 }

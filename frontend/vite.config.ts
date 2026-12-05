@@ -16,5 +16,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    // Only the React component tests. The backend tests use node:test (see the root package.json).
+    include: ['src/**/*.test.{ts,tsx}'],
   },
 })
